@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>山下ふ頭開発記</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#123956;background:#61d4dc;font: bold 14px system-ui,sans-serif}main{min-height:100svh;display:flex;flex-direction:column;background:linear-gradient(#b9f2ee,#48c5db 65%,#229fc6);overflow:hidden}header,footer{z-index:1;width:min(96%,510px);margin:auto;padding:12px}section,nav,button{display:flex;align-items:center;justify-content:space-between;gap:6px}h1{font-size:clamp(17px,5vw,23px);margin:0;letter-spacing:.04em}button{cursor:pointer;justify-content:center;background:white;border:none;border-radius:14px;color:inherit;font:inherit;padding:10px;touch-action:manipulation}button:active{transform:scale(.96)}nav{background:#fff;border-radius:18px;padding:11px 4px;margin-top:12px;box-shadow:0 5px 0 #087b9322}nav div{flex:1;text-align:center;font-size:12px;color:#43.588}nav div+div{border-left:1px solid #def}strong{display:block;color:#123956;font-size:19px}small{font-size:11px}#sea{display:grid;place-items:center;flex:auto;position:relative;min-height:310px}#scene{position:absolute;height:100%;width:100%;overflow:visible}g[data-i]{cursor:pointer;touch-action:manipulation}footer{background:#f8fcff;border-radius:25px 25px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));box-shadow:0 -6px 30px #00598220}#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}#cards button{display:block;padding:4px 0 7px;border:2px solid #deebef;font-size:13px}#cards svg{display:block;width:100%;height:55px}#cards small{display:block;color:#507182}#cards .active{border-color:#00a799;background:#e0faf4}#action{background:#ff704d;color:white;flex:1;box-shadow:0 4px #d95039;font-size:16px;min-height:46px}#action:disabled{background:#9cb4c0;box-shadow:none}#info{font-size:12px;min-height:34px}#next,#cancel{background:#def1f5;min-height:46px}dialog{width:min(90%,390px);border:0;border-radius:24px;color:inherit;line-height:1.9;padding:24px}dialog::backdrop{background:#12395688}dialog button{background:#123956;color:white;flex:1}#help{width:40px;height:40px;border-radius:50%;font-size:20px}#date{margin-left:auto}
+@media(min-width:900px){main{display:grid;grid-template-columns:1fr 410px;padding:0 5vw;grid-template-rows:1fr 1fr}#sea{grid-area:1/1/3/2;height:min(85vh,60vw);align-self:center}header{align-self:end;margin:0 auto}footer{align-self:start;margin:0 auto;border-radius:24px}#cards{grid-template-columns:1fr 1fr}#cards svg{height:78px}}
+</style>
+<main><header><section><h1>⚓︎ 山下ふ頭開発記</h1><span id="date"></span><button id="help" aria-label="遊び方">?</button></section><nav id="stats"></nav></header>
+<div id="sea"><svg id="scene" viewBox="0 0 400 360"></svg></div>
+<footer><section><b id="heading"></b><small id="income"></small></section><div id="cards"></div><div id="info"></div><section id="controls"></section></footer></main><dialog id="modal"></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const path=(d,c,s='none',w=1)=>'<path d="'+d+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+w+'"/>'
+const at=(x,y,body,k=1)=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+body+'</g>'
+const oval=(x,y,r,h,c)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+h+'" fill="'+c+'"/>'
+const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+function block(w,h,top,left,right){
+ return path('M-'+w+' 0l'+w+' '+w/2+' '+w+' -'+w/2+'v-'+h+'l-'+w+' '+w/2+' -'+w+' -'+w/2+'Z',left)+path('M0 '+w/2+'l'+w+' -'+w/2+'v-'+h+'l-'+w+' '+w/2+'Z',right)+path('M0 '+(-h-w/2)+'l'+w+' '+w/2+' -'+w+' '+w/2+' -'+w+' -'+w/2+'Z',top)
+}
+const tree=oval(3,0,7,3,'#27775655')+path('M0 0v-10','none','#875634',3)+oval(0,-12,7,9,'#16876b')+oval(-2,-15,5,6,'#60c94f')+oval(-3,-17,3,3,'#b5e859')
+const park=oval(0,1,24,10,'#56b867')+oval(0,4,13,6,'#fff4cc')+oval(0,3,11,4,'#43bfe2')+at(-16,-2,tree,1.25)+at(14,-4,tree)+at(7,10,tree,.7)+path('M0 3Q-5 -14 -8 0M0 3Q4 -17 7 0M0 2v-13','none','white',1.6)
+const glass=block(20,6,'#fff','#89daf0','#3689b5')+at(0,-6,block(21,2,'#fffce1','#fff','#aed4d9'))
+const hotel=repeat(6,i=>at(0,-8*i,glass))+at(0,-48,block(10,5,'white','#cfebef','#81acbb'))+at(-19,6,tree,.75)
+const market=block(23,16,'#ffb95f','#fff2c8','#d4936b')+path('M-19 -8l16 8v10l-16 -8M3 0l16 -8v10L3 10','#235980')+repeat(6,i=>at(-24+i*4,-14+i*2,path('M0 0l4 2 4 -7 -4 -2Z',i%2?'white':'#ff5748')))+at(2,-18,block(22,3,'#ff7953','#d54335','#b63935'))+at(22,4,tree,.7)
+const wheel=path('M-12 6L0 -24 12 6','none','#fff',4)+repeat(12,i=>'<g transform="translate(0 -24) rotate('+i*30+')">'+path('M0 0V-21L10.5 -18.2','none','#6198ac',1.7)+oval(0,-21,3.4,3.4,['#ff5943','#ffcd30','#157fb1'][i%3])+'</g>')+oval(0,-24,5,5,'#ff8151')
+const tower=path('M-8 2L-5 -33H5L8 2Z','#fff')+path('M-7 -6h14l-1 -8H-6ZM-6 -21h12v-7H-6Z','#f15040')+oval(0,-33,8,3,'#244e70')+path('M-5 -34v-8H5v8','#ffda55')+path('M-8 -41L0 -48 8 -41Z','#e84e39')
+const ship=oval(0,4,32,8,'#e1ffff')+path('M-29 -5L9 2 30 -5 22 5 10 9 -23 3Z','#214972')+path('M-24 -12L9 -6 25 -10V-3L9 4 -24 -3Z','white')+path('M-18 -12v-8l24 4v9','#fff')+path('M-16 -16l20 3M-20 -8l28 5','none','#439abb',3)+path('M-12 -20v-7h7v8','#fa6242')
+const types=[['海浜公園',15,-2,1,13,park],['市場',25,9,2,1,market],['ホテル',45,15,3,-5,hotel],['観覧車',35,3,5,3,wheel]]
+const fresh=()=>({turn:0,cash:85,lots:[null,null,null,null,1,null,null,null,null]})
+let state=fresh(),lot=null,choice=null
+try{state=JSON.parse(localStorage.yama1)||state}catch{}
+function totals(lots){
+ let income=5,crowd=0,joy=45
+ lots.forEach((t,i)=>{
+ if(t===null)return
+ income+=types[t][2];crowd+=types[t][3];joy+=types[t][4]
+ if(t===1&&lots.some((v,j)=>v===0&&Math.abs(i%3-j%3)+Math.abs(Math.floor(i/3)-Math.floor(j/3))===1)){income+=5;crowd+=2}
+ })
+ return {income,crowd,joy:Math.min(100,joy)}
+}
+const signed=n=>n>=0?'+'+n:n
+function map(){
+ let art=repeat(270,i=>at(i*137%920-260,(i*i*13+i*77)%487-60,path('M0 0h10m3 0h3','none','#ffffff55',1.4),.4+i%5*.25))
+ art+=at(68,78,ship)+at(345,265,ship,.75)+at(200,190,block(190,12,'#ffebbb','#b28d72','#785d52'))+at(200,187,block(178,2,'#688899','#fff','#dae5dd'))
+ for(let k of [-1,1])for(let j of [-1,1])art+=path('M'+(200+60*k-87*j)+' '+(185-30*k*j+43.5)+'l'+174*j+' -87','none','#ffe6a6',1).replace('<path','<path stroke-dasharray="6 5"')
+ for(let d=0;d<=4;d++)state.lots.forEach((t,i)=>{
+ let a=i%3,b=Math.floor(i/3)
+ if(a+b!==d)return
+ let selected=lot===i,display=selected&&choice!==null?choice:t
+ let tile=block(51,4,selected?'#ffe790':'#a9df79','#f8ffcc','#79ad69')+at(-32,0,tree,.65)+at(28,4,tree,.5)+oval(-8,13,4,2,'#78bf58')
+ if(selected)tile+=path('M0 -30L52 -4 0 22 -52 -4Z','none','#ff763c',3)
+ tile+=display===null?oval(0,-5,14,14,'#ffffffec')+path('M-7 -5H7M0 -12V2','none','#168e91',3):at(0,-4,types[display][5])
+ art+='<g data-i="'+i+'">'+at(200+(a-b)*58,127+d*29,tile)+'</g>'
+ })
+ art+=at(200,94,tower,.85)+at(200,291,path('M-21 -12L-320 138H-252L15 6Z','#ffedc7')+path('M-19 -7L-310 139H-263L6 4Z','#658498')+path('M-7 -1l-300 150','none','#fff',2).replace('<path','<path stroke-dasharray="7 5"'))
+ $('scene').innerHTML=art
+}
+function render(){
+ let {turn,cash,lots}=state,{income,crowd,joy}=totals(lots)
+ $('date').textContent=Math.min(turn+1,10)+' / 10 年目'
+ $('stats').innerHTML=[['💰 予算',cash,'億円'],['👥 来場者',crowd,'万人'],['❤️ 満足度',joy,'％']].map(([l,n,u])=>'<div>'+l+'<strong>'+n+' <small>'+u+'</small></strong></div>').join('')
+ map()
+ $('heading').textContent=lot===null?'開発する施設を選択':(lot+1)+'区画目 ・ '+(types[lots[lot]]?.[0]||'空き地')
+ $('income').textContent='年間収支 '+signed(income)+' 億円'
+ $('cards').innerHTML=repeat(4,i=>'<button class="'+(choice===i?'active':'')+'" onclick="pick('+i+')"><svg viewBox="-45 -60 90 80">'+types[i][5]+'</svg>'+types[i][0]+'<small>'+types[i][1]+' 億円</small></button>')
+ let ready=lot!==null&&choice!==null, cost=types[choice]?.[1],same=ready&&lots[lot]===choice
+ let msg='10年後の目標　来場者20万人・満足度70%以上'
+ if(choice!==null){
+ let [, ,r,c,j]=types[choice]
+ if(ready){let copy=lots.slice();copy[lot]=choice;let after=totals(copy);r=after.income-income;c=after.crowd-crowd;j=after.joy-joy}
+ msg='年収支 '+signed(r)+'億　来場 '+signed(c)+'万人　満足 '+signed(j)+'%'
+ }else if(lot!==null)msg='上の施設を選んでください'
+ $('info').textContent=msg
+ $('controls').innerHTML=(lot!==null||choice!==null?'<button id="cancel" onclick="clearPick()">取消</button>':'')+(ready?'<button id="action" onclick="advance(true)" '+(cash<cost||same?'disabled':'')+'>'+(same?'建設済み':cash<cost?'予算不足':(lots[lot]===null?'建設':'建て替え')+'して翌年へ')+'</button>':'<button id="action" onclick="skip()">建設せず翌年へ　→</button>')
+ if(turn===10){ $('heading').textContent='開発完了'; document.getElementById('cards').style.display='none';finish() }
+}
+function pick(i){choice=i;render()}
+function clearPick(){choice=lot=null;render()}
+$('scene').onclick=e=>{if(state.turn===10)return;let el=e.target.closest('[data-i]');if(el){lot=Number(el.dataset.i);render()}}
+function advance(build){
+ if(state.turn>=10)return
+ if(build){state.cash-=types[choice][1];state.lots[lot]=choice}
+ state.cash+=totals(state.lots).income;state.turn++
+ try{localStorage.yama1=JSON.stringify(state)}catch{}
+ clearPick()
+}
+function popup(title,body,buttons){
+ $('modal').innerHTML='<h2>'+title+'</h2><p>'+body+'</p><section>'+buttons+'</section>'
+ if(!$('modal').open)$('modal').showModal()
+}
+const closeBtn='<button onclick="this.closest(&quot;dialog&quot;).close()">戻る</button>'
+const resetBtn='<button onclick="restart()">最初から</button>'
+function restart(){document.getElementById('cards').style.display='';state=fresh();try{localStorage.removeItem('yama1')}catch{}$('modal').close();clearPick()}
+function skip(){popup('翌年に進みますか？','今年は建設を休み、年間収支 '+signed(totals(state.lots).income)+' 億円を予算に反映します。',closeBtn+'<button onclick="document.querySelector(&quot;dialog&quot;).close();advance(false)">進む</button>')}
+function finish(){
+ let {crowd,joy}=totals(state.lots)
+ popup(crowd>=20&&joy>=70&&state.cash>=0?'開発目標を達成！':'10年間の開発結果','年間来場者 '+crowd+' 万人 / 目標 20万人<br>満足度 '+joy+'% / 目標 70%<br>残り予算 '+state.cash+' 億円 / 目標 0億円以上',closeBtn+resetBtn)
+ $('controls').innerHTML='<button id="action" onclick="finish()">結果を見る</button>'
+}
+$('help').onclick=()=>popup('山下ふ頭の未来をつくろう','10年後に年間来場者20万人、満足度70%以上、予算0億円以上を目指します。<br><br>毎年1区画を建設・建て替えできます。年末に基本収入5億円と施設の収支が加わります。公園と辺を共有する市場は年収入が5億円、来場者が2万人増えます。<br><br>地形と数値は架空です。進行はこのブラウザに自動保存されます。',closeBtn+'<button onclick="popup(\'やり直しますか？\',\'現在の進行を消去します。\',closeBtn+resetBtn)">やり直す</button>')
+render()
+</script></html>
