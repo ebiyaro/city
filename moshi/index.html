@@ -162,46 +162,166 @@
     #about {
       box-shadow: none;
     }
-    @media (max-width: 360px) {
-      nav button {
-        padding: 0 7px;
+    header {
+      left: 14px;
+      top: calc(12px + env(safe-area-inset-top));
+      padding: 10px 14px;
+      border-radius: 18px;
+    }
+    header b {
+      font-size: 18px;
+    }
+    header div {
+      margin: 0;
+    }
+    #about {
+      position: fixed;
+      right: 14px;
+      top: calc(12px + env(safe-area-inset-top));
+      font-size: 18px;
+    }
+    footer {
+      width: min(94%, 400px);
+      display: grid;
+      gap: 9px;
+    }
+    #dock,
+    section {
+      border-radius: 24px;
+      padding: 7px;
+      background: #fffc;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 5px 18px #14395126;
+    }
+    #dock,
+    .choices,
+    nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+    #dock button,
+    .choices button,
+    nav button {
+      height: 57px;
+      width: auto;
+      color: #173956;
+      box-shadow: none;
+      background: none;
+      border-radius: 18px;
+      font-size: 12px;
+      padding: 6px;
+    }
+    #dock #build {
+      background: #ff703e;
+      color: white;
+      font-size: 13px;
+    }
+    #dock #build.on,
+    #dock .on,
+    .choices .on,
+    nav button.on {
+      background: #143951;
+      color: white;
+    }
+    .choices button {
+      font-size: 22px;
+      height: 64px;
+    }
+    .choices span {
+      font-size: 12px;
+    }
+    nav {
+      grid-template-columns: 1fr 1fr;
+      box-shadow: none;
+      padding: 0;
+      background: none;
+    }
+    nav button {
+      height: 44px;
+    }
+    #hint {
+      text-align: center;
+      font-size: 12px;
+      padding: 5px 0 9px;
+    }
+    aside {
+      right: 14px;
+      bottom: calc(110px + env(safe-area-inset-bottom));
+    }
+    body.expanded aside {
+      bottom: calc(225px + env(safe-area-inset-bottom));
+    }
+    button:disabled {
+      opacity: 0.48;
+    }
+    button:active {
+      transform: scale(0.95);
+    }
+    @media (max-height: 490px) {
+      body.expanded aside {
+        bottom: 12px;
       }
       footer {
-        gap: 4px;
+        width: min(70%, 400px);
       }
     }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
-    <div>横浜・山下ふ頭<br /><small>YOKOHAMA</small></div>
-    <button id="about" aria-label="この街について">i</button>
+    <div>山下ふ頭</div>
   </header>
+  <button id="about" aria-label="使い方">?</button>
   <aside>
-    <button id="light" aria-label="昼と夕方を切り替え">
+    <button id="undo" aria-label="ひとつ戻す">
+      <svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h10q7 0 7 9" /></svg>
+    </button>
+    <button id="home" aria-label="全景に戻る">
       <svg viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="4" />
-        <path
-          d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"
-        />
-      </svg></button
-    ><button id="home" aria-label="視点を戻す">
-      <svg viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8" />
-        <path d="M16 6l-2 8-6 4 2-8z" />
+        <path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5" />
+        <circle cx="12" cy="12" r="3" />
       </svg>
     </button>
   </aside>
   <footer>
-    <nav>
-      <button>全景</button><button>みなとみらい</button
-      ><button>ベイブリッジ</button>
-    </nav>
-    <button id="shoot" aria-label="撮影">
-      <svg viewBox="0 0 24 24">
-        <path d="M3 6h4l2-3h6l2 3h4v14H3Z" />
-        <circle cx="12" cy="13" r="4" />
-      </svg>
-    </button>
+    <section id="views" hidden>
+      <nav>
+        <button>全景</button><button>みなとみらい</button
+        ><button>ベイブリッジ</button><button>山下公園</button>
+      </nav>
+    </section>
+    <section id="catalog" hidden>
+      <div id="hint" role="status">施設を選んで砂色の土地をタップ</div>
+      <div class="choices">
+        <button>🏨<span>ホテル</span></button
+        ><button>🌳<span>公園</span></button
+        ><button>🏬<span>商業施設</span></button
+        ><button>🏢<span>オフィス</span></button>
+      </div>
+    </section>
+    <div id="dock">
+      <button id="build">
+        <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg>つくる
+      </button>
+      <button id="angles">
+        <svg viewBox="0 0 24 24">
+          <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
+        >視点
+      </button>
+      <button id="light">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"
+          /></svg
+        ><span>昼間</span>
+      </button>
+      <button id="shoot">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 6h4l2-3h6l2 3h4v14H3Z" />
+          <circle cx="12" cy="13" r="4" /></svg
+        >撮影
+      </button>
+    </div>
   </footer>
   <a
     style="
@@ -219,10 +339,10 @@
   <dialog id="info">
     <b>山下ふ頭を見渡す</b>
     <p>
-      一本指で回転、二本指で移動・拡大縮小。太陽で時間を切り替え、カメラで撮影できます。
+      一本指で移動。二本指をそろえて左右に動かすと回転、上下で傾き、開くと拡大。「つくる」で施設を選び、敷地をタップして配置します。矢印で一つずつ取り消せます。配置はこのブラウザに保存します。
     </p>
     <p>
-      景観プレビュー 01 ｜
+      景観プレビュー 02 ｜
       更地の陸側境界は暫定です。周辺の建物・植栽・船舶・橋は簡略化したイメージです。
     </p>
     <a href="sources.html">地図・3Dデータの出典</a
@@ -233,7 +353,7 @@
     ><button onclick="this.parentElement.close()">戻る</button>
   </dialog>
   <script type="module">
-    import("./view.js").catch((e) => {
+    import("./view.js?v=2").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

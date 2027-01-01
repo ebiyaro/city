@@ -19,7 +19,12 @@ const controls = new T.OrbitControls(cam, renderer.domElement);
 controls.minDistance = 90;
 controls.maxDistance = 3300;
 controls.maxPolarAngle = 1.53;
+controls.touches.ONE = 1; // PAN
+controls.touches.TWO = 3; // DOLLY_ROTATE
+controls.rotateSpeed = 0.68;
+controls.panSpeed = 0.86;
 controls.enableDamping = true;
+controls.dampingFactor = 0.2;
 controls.screenSpacePanning = false;
 controls.maxTargetRadius = 1500;
 const sun = new T.DirectionalLight(),
@@ -158,6 +163,7 @@ for (let i = 0; i < site.length; i++) {
 }
 for (const [x, z, w, d, h, r] of blocks) {
   if (
+    (x === -794 && z === -75) ||
     (x > -926 && x < 225 && z > 25 && z < 465 && h < 12) ||
     Math.hypot(x + 2109, z + 1040) < 10 ||
     h > 290 ||
@@ -253,11 +259,48 @@ for (let i = 0; i < 5; i++) {
   box(-665, 218, 4 + 18 * i, 23 - i * 4, 23 - i * 4, 18, 0xd7e2e7);
 }
 box(-665, 218, 94, 14, 14, 10, 0x9aaebf);
-for (let i = 0; i < 65; i++) {
-  let x = -1200 + i * 9,
-    z = -234 + i * 6.1;
-  line(x, z, x + 10, z + 7, 3.1, 77, 0.45, 0x97bf65);
-  for (let j of [-27, 20]) tree(x - j * 0.55, z + j, 3.6);
+// Local coordinates along the waterfront and inland, in metres.
+function waterfront(u, v) {
+  return [-1208 + 0.825 * u - 0.565 * v, -235 + 0.565 * u + 0.825 * v];
+}
+function strip(a, b, v, width, y, color) {
+  line(...waterfront(a, v), ...waterfront(b, v), y, width, 0.14, color);
+}
+strip(0, 591, 54, 92, 3.15, 0x90bd61);
+strip(0, 597, 106, 35, 3.17, 0xe4ded0);
+strip(0, 597, 108, 19, 3.35, 0x6a7681);
+strip(0, 597, 108, 0.7, 3.51, 0xffdda0);
+for (let u = 5; u < 585; u += 10) {
+  for (let v of [103, 113]) strip(u, u + 5, v, 0.45, 3.52, 0xffffff);
+  for (let v of [94, 121]) tree(...waterfront(u, v), 3.5);
+  if (u % 40 === 5) tree(...waterfront(u, 21), 3.4);
+}
+for (const v of [13, 45, 80])
+  strip(0, 585, v, v === 13 ? 11 : 5, 3.36, 0xffe8c3);
+for (let u = 12; u < 585; u += 72) {
+  line(
+    ...waterfront(u, 14),
+    ...waterfront(u + 14, 96),
+    3.54,
+    5,
+    0.12,
+    0xffe8c3,
+  );
+  for (let i = 0; i < 7; i++) {
+    const [x, z] = waterfront(u + rand() * 55, 55 + rand() * 17);
+    tree(x, z, 3.4);
+  }
+}
+for (let u of [134, 275, 417]) {
+  const [x, z] = waterfront(u, 48);
+  mesh(new T.CylinderGeometry(16, 16, 0.6, 24), mat(0xfff0d5), x, 3.9, z);
+  mesh(new T.CylinderGeometry(12, 12, 0.6, 24), mat(0x4ebcd1), x, 4, z);
+}
+for (let i = 0; i < 17; i++) {
+  const u = rand() * 560,
+    v = rand() > 0.5 ? 104 : 112;
+  const [x, z] = waterfront(u, v);
+  box(x, z, 3.55, 4.8, 2, 1.6, [0xe8eef3, 0x254364, 0xc74d34][i % 3], -0.6);
 }
 // Shore walk at the entrance
 line(-740, 111, -282, 199, 3, 24, 1, 0x8baf5b);
@@ -316,7 +359,50 @@ function ship(x, z, len, r, c) {
   deck(-14, 17, 7, 8, 7, 0xd04b2d);
   deck(22, 16, 1, 1, 14, 0xffffff);
 }
-ship(-825, -29, 160, -0.58, 0x172a38);
+// Hikawa Maru. Align the hull with the mapped footprint and taper both ends.
+const heading = 0.96;
+function liner(x, z, y, w, d, h, color) {
+  box(
+    -794 + x * Math.cos(heading) + z * Math.sin(heading),
+    -75 - x * Math.sin(heading) + z * Math.cos(heading),
+    y,
+    w,
+    d,
+    h,
+    color,
+    heading,
+  );
+}
+const hull = [
+  [-81, 0],
+  [-77, -7],
+  [-64, -10],
+  [53, -10],
+  [70, -7],
+  [82, 0],
+  [70, 7],
+  [53, 10],
+  [-64, 10],
+  [-77, 7],
+].map(([x, z]) => [
+  -794 + x * Math.cos(heading) + z * Math.sin(heading),
+  -75 - x * Math.sin(heading) + z * Math.cos(heading),
+]);
+slab(hull, 0x172837, 7, 8);
+slab(hull, 0xe6bc76, 7.7, 0.7);
+for (let i = 0; i < 3; i++) {
+  liner(-5, 0, 7.7 + 3 * i, 93 - 12 * i, 18 - i, 3, 0xfffaf0);
+  liner(-5, 0, 9 + 3 * i, 92 - 12 * i, 18.3 - i, 0.85, 0x364f64);
+}
+for (let side of [-1, 1]) {
+  liner(side * 54, 0, 7, 1, 1, 26, 0xe2aa60);
+  for (let i = 0; i < 4; i++)
+    liner(-30 + i * 12, side * 8, 16, 8, 2, 1.4, 0xfff8dd);
+}
+liner(-8, 0, 16, 7, 6, 10, 0x202832);
+liner(-8, 0, 20, 7.2, 6.2, 3, 0xc73329);
+liner(19, 0, 16, 9, 15, 3, 0xfff6e7);
+
 ship(-1115, -640, 220, 1, 0xffffff);
 ship(-55, -794, 51, 0.27, 0x275887);
 ship(724, -1060, 78, -0.55, 0x295c77);
@@ -362,6 +448,7 @@ function batch(g, list) {
     o.setColorAt(i, c);
   });
   scene.add(o);
+  return o;
 }
 batch(new T.BoxGeometry(), boxes);
 batch(new T.IcosahedronGeometry(0.55, 0), leaves);
@@ -380,6 +467,7 @@ function lighting() {
 lighting();
 $("#light").onclick = () => {
   dusk = !dusk;
+  $("#light span").textContent = dusk ? "夕方" : "昼間";
   lighting();
   draw();
 };
@@ -398,6 +486,7 @@ function preset(i) {
     [765 * dist, 1160 * dist, 550 * dist, -68, -144, 5],
     [580, 217, 195, -290, -220, 57],
     [-830, 200, 290, 0, -241, 94],
+    [300, 280, -345, -856, -35, 14],
   ][i];
   controls.target.set(a, h, b);
   cam.position.set(a + x, y, b + z);
@@ -406,10 +495,14 @@ function preset(i) {
     .querySelectorAll("nav button")
     .forEach((el, n) => el.classList.toggle("on", i === n));
 }
-preset(1);
-document
-  .querySelectorAll("nav button")
-  .forEach((el, i) => (el.onclick = () => preset(i)));
+preset(0);
+document.querySelectorAll("nav button").forEach(
+  (el, i) =>
+    (el.onclick = () => {
+      preset(i);
+      panel(null);
+    }),
+);
 $("#home").onclick = () => preset(0);
 $("#about").onclick = () => $("#info").showModal();
 function draw() {
@@ -475,3 +568,182 @@ $("#shoot").onclick = () => {
     };
   });
 };
+
+// Store only the editable plan. Keep the static instanced city unchanged.
+const choices = [...document.querySelectorAll(".choices button")];
+const storageKey = "moshimachi.yamashita.1";
+let plan = [],
+  selected = 0;
+const models = [];
+try {
+  const data = JSON.parse(localStorage.getItem(storageKey));
+  if (Array.isArray(data))
+    plan = data.filter(
+      ({ x, z, k }) =>
+        Number.isFinite(x) &&
+        Number.isFinite(z) &&
+        choices[k] &&
+        inside(site, x, z),
+    );
+} catch {}
+function panel(id) {
+  for (const [btn, pane] of [
+    ["build", "catalog"],
+    ["angles", "views"],
+  ]) {
+    const active = pane === id;
+    $("#" + pane).hidden = !active;
+    $("#" + btn).classList.toggle("on", active);
+    $("#" + btn).setAttribute("aria-expanded", active);
+  }
+  document.body.classList.toggle("expanded", !!id);
+}
+$("#angles").onclick = () => panel($("#views").hidden ? "views" : null);
+$("#build").onclick = () => {
+  if ($("#catalog").hidden) {
+    if (cam.position.y < 310) preset(0);
+    panel("catalog");
+  } else panel(null);
+};
+function choose(i) {
+  selected = i;
+  choices.forEach((b, j) => b.classList.toggle("on", j === i));
+  $("#hint").textContent =
+    choices[i].querySelector("span").textContent + "を置く場所をタップ";
+}
+choices.forEach((b, i) => (b.onclick = () => choose(i)));
+choose(0);
+function construct({ x, z, k }) {
+  const start = boxes.length,
+    leafStart = leaves.length;
+  const part = (y, w, d, h, c) => box(x, z, 4 + y, w, d, h, c, -0.6);
+  const park = k === 1;
+  part(0.04, 72, 60, 0.4, park ? 0x85b856 : 0xffefcb);
+  if (park) {
+    part(0.48, 72, 4, 0.1, 0xf6deaa);
+    part(0.49, 5, 60, 0.1, 0xf6deaa);
+    part(0.6, 18, 18, 0.5, 0xfff7ed);
+    part(1.1, 15, 15, 0.25, 0x33baca);
+  } else if (k === 2) {
+    part(0.5, 58, 40, 14, 0xc46843);
+    part(2, 59, 41, 5, 0x284961);
+    part(8, 63, 44, 1, 0xffd48c);
+    part(14, 60, 41, 1, 0xfcf2db);
+    part(15, 43, 32, 1, 0x80ba64);
+    part(16, 19, 12, 4, 0xfff2df);
+  } else {
+    const hotel = k === 0,
+      h = hotel ? 76 : 128;
+    part(0.5, 54, 42, 9, 0x48778b);
+    part(9, 57, 45, 1.5, 0xfff7e4);
+    for (let i = 0; i < h; i += 4) {
+      const w = hotel ? 48 - Math.floor(i / 20) * 6 : 32;
+      part(10 + i, w, 28, 4, hotel ? 0x68aabc : 0x316589);
+      part(
+        13 + i,
+        w + (hotel ? 4 : 1),
+        hotel ? 32 : 29,
+        hotel ? 1.2 : 0.5,
+        hotel ? 0xfff3db : 0x9bc8dc,
+      );
+    }
+    part(10 + h, 20, 14, 4, 0xf5f2ed);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i * pi) / 6;
+    tree(x + Math.cos(a) * 33, z + Math.sin(a) * 28, 4.6);
+  }
+  models.push([
+    batch(new T.BoxGeometry(), boxes.splice(start)),
+    batch(new T.IcosahedronGeometry(0.55, 0), leaves.splice(leafStart)),
+  ]);
+  dirty = true;
+}
+plan.forEach(construct);
+$("#undo").disabled = !plan.length;
+function savePlan() {
+  $("#undo").disabled = !plan.length;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(plan));
+  } catch {
+    $("#hint").textContent = "この端末には保存できません";
+  }
+  dirty = true;
+}
+$("#undo").onclick = () => {
+  if (!plan.length) return;
+  for (const o of models.pop()) {
+    scene.remove(o);
+    o.dispose();
+    o.geometry.dispose();
+    o.material.dispose();
+  }
+  plan.pop();
+  choose(selected);
+  savePlan();
+};
+function place(e) {
+  const ray = new V(
+    (2 * e.clientX) / innerWidth - 1,
+    1 - (2 * e.clientY) / innerHeight,
+    0.5,
+  )
+    .unproject(cam)
+    .sub(cam.position);
+  if (ray.y >= 0) return;
+  const { x, z } = cam.position
+    .clone()
+    .addScaledVector(ray, (4 - cam.position.y) / ray.y);
+  // Transform the shoreline into lot-local coordinates. Test each segment
+  // against the padded parcel on both box axes and the segment normal.
+  function local(a, b) {
+    const dx = a - x,
+      dz = b - z,
+      c = Math.cos(0.6),
+      s = Math.sin(0.6);
+    return [dx * c + dz * s, -dx * s + dz * c];
+  }
+  const shore = site.map((p) => local(...p));
+  const outside = shore.some(([a, b], i) => {
+    const [c, d] = shore[(i + 1) % shore.length];
+    return (
+      Math.min(a, c) <= 39 &&
+      Math.max(a, c) >= -39 &&
+      Math.min(b, d) <= 33 &&
+      Math.max(b, d) >= -33 &&
+      Math.abs(a * d - b * c) <= 39 * Math.abs(d - b) + 33 * Math.abs(c - a)
+    );
+  });
+  if (outside || !inside(site, x, z))
+    return ($("#hint").textContent = "砂色の土地の内側に置いてください");
+  if (
+    plan.some((p) => {
+      const [u, v] = local(p.x, p.z);
+      return Math.abs(u) < 76 && Math.abs(v) < 64;
+    })
+  )
+    return ($("#hint").textContent = "隣の施設からもう少し離してください");
+  const item = { x, z, k: selected };
+  plan.push(item);
+  construct(item);
+  choose(selected);
+  savePlan();
+}
+let tap = null;
+const pointers = new Set();
+const canvas = renderer.domElement;
+canvas.addEventListener("pointerdown", (e) => {
+  pointers.add(e.pointerId);
+  tap =
+    pointers.size === 1 && e.button === 0 && !$("#catalog").hidden ? e : null;
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (tap && Math.hypot(tap.clientX - e.clientX, tap.clientY - e.clientY) > 7)
+    tap = null;
+});
+for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+  canvas.addEventListener(event, (e) => {
+    pointers.delete(e.pointerId);
+    if (event === "pointerup" && tap && tap.pointerId === e.pointerId) place(e);
+    tap = null;
+  });
