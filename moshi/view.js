@@ -1,4 +1,4 @@
-import * as T from "./lib.js";
+import * as T from "./lib.js?v=3";
 const $ = (s) => document.querySelector(s),
   V = T.Vector3,
   pi = Math.PI;
@@ -30,6 +30,22 @@ controls.maxTargetRadius = 1500;
 const sun = new T.DirectionalLight(),
   hemi = new T.HemisphereLight();
 scene.add(sun, hemi);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+sun.castShadow = true;
+sun.shadow.mapSize.set(1536, 1536);
+Object.assign(sun.shadow.camera, {
+  left: -900,
+  right: 900,
+  top: 900,
+  bottom: -900,
+  near: 10,
+  far: 4200,
+});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias = 0.6;
+sun.shadow.bias = -0.00016;
 const sky = new T.Mesh(
   new T.PlaneGeometry(2, 2),
   new T.ShaderMaterial({
@@ -38,16 +54,56 @@ const sky = new T.Mesh(
     uniforms: { dusk: { value: 0 }, pitch: { value: 0 }, scale: { value: 1 } },
     vertexShader:
       "varying vec2 st;void main(){st=position.xy;gl_Position=vec4(st,1.,1.);}",
-    fragmentShader: `varying vec2 st;uniform float dusk,pitch,scale;
+    fragmentShader: `varying vec2 st;uniform float dusk;uniform mat4 projectionMatrix;
  void main(){
- float y=clamp(st.y*scale+pitch,0.,1.);
- vec3 c=mix(mix(vec3(.93,.96,.99),vec3(.15,.59,.94),sqrt(y)),mix(vec3(1.,.79,.59),vec3(.44,.46,.76),sqrt(y)),dusk);
- gl_FragColor=vec4(c,1.);}`,
+ vec3 ray=normalize(vec3(st/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.)*mat3(viewMatrix));
+ float y=clamp(ray.y,0.,1.);
+ float dist=length(ray-normalize(vec3(-1.,.084,-.22)));
+ vec3 evening=mix(vec3(1.,.63,.38),vec3(.48,.36,.59),smoothstep(0.,.18,y));
+ evening=mix(evening,vec3(.12,.18,.4),smoothstep(.10,.44,y));
+ evening+=vec3(.42,.34,.11)*exp(-dist*6.)+vec3(.5,.63,.7)*(1.-smoothstep(.016,.019,dist));
+ vec3 c=mix(mix(vec3(.93,.96,.99),vec3(.15,.59,.94),sqrt(y)),evening,dusk);
+  gl_FragColor=vec4(c,1.);}`,
   }),
 );
 sky.frustumCulled = false;
 sky.renderOrder = -100;
 scene.add(sky);
+// Distant, purely illustrative western hill profiles fade into the harbour haze.
+const hills = [];
+for (let i = 0; i < 2; i++) {
+  const vertices = [];
+  function ridge(j, h) {
+    const a = -1.3 + j * 0.01;
+    const height =
+      165 +
+      55 * Math.sin(8 * a + i) +
+      16 * Math.sin(49 * a) +
+      9 * Math.cos(85 * a) +
+      i * 109 +
+      20 * Math.sin(21 * a + i) +
+      8 * Math.sin(118 * a + 2 * i);
+    return [
+      -Math.cos(a) * (6100 + 1300 * i),
+      h ? height : -50,
+      Math.sin(a) * (6100 + 1300 * i),
+    ];
+  }
+  for (let j = 0; j < 245; j++)
+    vertices.push(
+      ...ridge(j, 0),
+      ...ridge(j, 1),
+      ...ridge(j + 1, 1),
+      ...ridge(j, 0),
+      ...ridge(j + 1, 0),
+      ...ridge(j + 1, 1),
+    );
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  hills.push(
+    mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false })),
+  );
+}
 const water = new T.Mesh(
   new T.PlaneGeometry(32000, 32000),
   new T.ShaderMaterial({
@@ -62,10 +118,13 @@ const water = new T.Mesh(
  float n=wave(q+time*.25)*.65+wave(q*2.6-time*.31)*.35;
  float sun=pow(max(0.,dot(normalize(v.xz),vec2(.72,.694))),25.);
  vec3 base=mix(vec3(.04,.38,.57),vec3(.115,.65,.725),wave(p.xz*.002));
- base=mix(base,vec3(.23,.4,.58),dusk*.85);
- base+=.13*(n-.5)+sun*vec3(.13,.105,.05);
+ float path=pow(max(0.,dot(normalize(v.xz),normalize(vec2(1.,.22)))),120.);
+ vec3 sunset=mix(vec3(.085,.16,.30),vec3(.78,.44,.47),pow(1.-v.y,4.));
+ sunset+=vec3(1.,.59,.21)*path*(.22+smoothstep(.44,.76,n))*(1.-v.y);
+ base=mix(base,sunset,dusk);
+ base+=.13*(n-.5)+(1.-dusk)*sun*vec3(.13,.105,.05);
  base+=smoothstep(.865-.11*sun,.98-.08*sun,n)*.67*vec3(1.,.92,.76);
- gl_FragColor=vec4(mix(base,mix(vec3(.93,.96,.99),vec3(1.,.79,.59),dusk),smoothstep(800.,11200.,d)),1.);}`,
+ gl_FragColor=vec4(mix(base,mix(vec3(.93,.96,.99),vec3(.91,.59,.47),dusk),smoothstep(800.,11200.,d)),1.);}`,
   }),
 );
 water.rotation.x = -pi / 2;
@@ -89,7 +148,8 @@ function slab(points, c, top, depth) {
   return o;
 }
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
-const ground = slab(site, 0xe4d7bb, 4, 1.1);
+const ground = slab(site, 0xcccac2, 4, 1.1);
+ground.receiveShadow = true;
 // A fine aggregate texture follows the ground in world units.
 ground.material.onBeforeCompile = (shader) => {
   shader.vertexShader =
@@ -450,17 +510,51 @@ function batch(g, list) {
   scene.add(o);
   return o;
 }
-batch(new T.BoxGeometry(), boxes);
+// Light a subset of distant windows without creating individual meshes.
+const skyline = batch(new T.BoxGeometry(), boxes);
+const nightLights = { value: 0 };
+skyline.material.onBeforeCompile = (shader) => {
+  shader.uniforms.nightLights = nightLights;
+  shader.vertexShader =
+    "varying vec3 facade;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+ vec3 spans=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+ facade=vec3((position.x*spans.x+position.z*spans.z)/4.,(position.y+.5)*spans.y/4.,float(spans.y>18.&&abs(normal.y)<.1&&spans.x>15.));`,
+    );
+  shader.fragmentShader =
+    "varying vec3 facade;uniform float nightLights;\n" +
+    shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+ if(facade.z>.5){
+ vec2 cell=fract(facade.xy);
+ float on=step(.74,fract(sin(dot(floor(facade.xy),vec2(12.98,78.23)))*4312.));
+ float pane=step(.18,cell.x)*step(.2,cell.y)*step(cell.y,.79);
+ outgoingLight=mix(outgoingLight,outgoingLight*.76+nightLights*on*vec3(.66,.33,.10),pane);
+ }
+ #include <opaque_fragment>`,
+    );
+};
 batch(new T.IcosahedronGeometry(0.55, 0), leaves);
 let dusk = false;
 function lighting() {
-  sun.position.set(800, dusk ? 360 : 1050, -700);
-  sun.color.set(dusk ? 0xffad70 : 0xffebc9);
+  nightLights.value = +dusk;
+  hills.forEach((h, i) =>
+    h.material.color.set(
+      (dusk ? [0xa17886, 0xd89186] : [0xa4bfd4, 0xb9d0e0])[i],
+    ),
+  );
+  if (dusk) sun.position.set(-1750, 545, -385);
+  else sun.position.set(800, 1050, -700);
+  renderer.shadowMap.needsUpdate = true;
+  sun.color.set(dusk ? 0xff9951 : 0xffebc9);
   sun.intensity = dusk ? 2 : 2.2;
-  hemi.color.set(dusk ? 0xffdfdc : 0xd9eeff);
+  hemi.color.set(dusk ? 0x969ed2 : 0xd9eeff);
   hemi.groundColor.set(dusk ? 0x74639c : 0xa4bdcf);
-  hemi.intensity = dusk ? 1.25 : 1.55;
-  scene.fog = new T.FogExp2(dusk ? 0xffc69b : 0xc3e2ff, 0.00019);
+  hemi.intensity = dusk ? 1.08 : 1.55;
+  scene.fog = new T.FogExp2(dusk ? 0xd89080 : 0xc3e2ff, 0.00019);
   document.body.style.background = dusk ? "#ffb887" : "#b9ddff";
   for (let o of [sky, water]) o.material.uniforms.dusk.value = +dusk;
 }
@@ -469,6 +563,7 @@ $("#light").onclick = () => {
   dusk = !dusk;
   $("#light span").textContent = dusk ? "夕方" : "昼間";
   lighting();
+  updateWindows();
   draw();
 };
 function size() {
@@ -486,7 +581,6 @@ function preset(i) {
     [765 * dist, 1160 * dist, 550 * dist, -68, -144, 5],
     [580, 217, 195, -290, -220, 57],
     [-830, 200, 290, 0, -241, 94],
-    [300, 280, -345, -856, -35, 14],
   ][i];
   controls.target.set(a, h, b);
   cam.position.set(a + x, y, b + z);
@@ -546,7 +640,7 @@ $("#shoot").onclick = () => {
     if (!blob) return;
     const file = new File([blob], "moshimachi.png", { type: "image/png" });
     const url = URL.createObjectURL(file);
-    $("img").src = url;
+    $("#photo img").src = url;
     $("#photo").onclose = () => URL.revokeObjectURL(url);
     $("#photo").showModal();
     $("#save").onclick = async () => {
@@ -569,24 +663,272 @@ $("#shoot").onclick = () => {
   });
 };
 
-// Store only the editable plan. Keep the static instanced city unchanged.
-const choices = [...document.querySelectorAll(".choices button")];
+import { axis, dims, rotate, snap, issue, local, sizes } from "./layout.js";
 const storageKey = "moshimachi.yamashita.1";
+const labels = ["ホテル", "公園", "商業施設", "オフィス", "スタジアム"];
+const history = [],
+  models = [];
 let plan = [],
-  selected = 0;
-const models = [];
+  selected = 0,
+  edit = null,
+  auto = true,
+  streets = null;
 try {
   const data = JSON.parse(localStorage.getItem(storageKey));
   if (Array.isArray(data))
-    plan = data.filter(
-      ({ x, z, k }) =>
-        Number.isFinite(x) &&
-        Number.isFinite(z) &&
-        choices[k] &&
-        inside(site, x, z),
-    );
+    plan = data
+      .filter(
+        (p) =>
+          p &&
+          Number.isFinite(p.x) &&
+          Number.isFinite(p.z) &&
+          Number.isInteger(p.k) &&
+          sizes[p.k] &&
+          inside(site, p.x, p.z),
+      )
+      .map((p) => ({ ...p, q: Number.isInteger(p.q) ? p.q : 0 }));
 } catch {}
+
+// Build each parcel at its local origin, so moving a preview costs no rebuild.
+function parcel(k) {
+  seed = 319 + k * 147;
+  const start = boxes.length,
+    leafStart = leaves.length,
+    lights = [];
+  const [w, d] = sizes[k];
+  const part = (y, a, b, h, c, x = 0, z = 0) => box(x, z, y, a, b, h, c);
+  const green = k === 1;
+  part(0.04, w, d, 0.38, green ? 0x81b956 : 0xe6e1d4);
+  for (const sign of [-1, 1]) {
+    part(0.43, w, 3, 0.1, 0xfbf5e5, 0, sign * (d / 2 - 2));
+    part(0.43, 3, d, 0.1, 0xfbf5e5, sign * (w / 2 - 2));
+    for (let j = -1; j <= 1; j += 2) {
+      part(0.45, 7, d * 0.32, 0.26, 0x86af54, sign * (w / 2 - 6), j * d * 0.25);
+      for (let i = -1; i <= 1; i++)
+        tree(sign * (w / 2 - 6), j * d * 0.25 + i * 7, 0.75);
+    }
+  }
+  if (green) {
+    part(0.5, 72, 5, 0.1, 0xffecd1);
+    part(0.5, 6, 60, 0.1, 0xffecd1);
+    part(0.62, 22, 18, 0.4, 0xfef5d6);
+    part(1.04, 20, 16, 0.2, 0x38b9ce);
+    for (let i = 0; i < 16; i++) {
+      const a = (i * pi) / 8;
+      tree(21 * Math.cos(a), 18 * Math.sin(a), 0.65);
+    }
+  } else if (k === 4) {
+    part(0.6, 114, 73, 0.2, 0x4a9c53);
+    for (let i = -5; i <= 5; i += 2) part(0.86, 9, 68, 0.1, 0x61b05d, i * 9);
+    for (const j of [-1, 1]) {
+      part(1.1, 105, 0.65, 0.1, 0xffffff, 0, 34 * j);
+      part(1.1, 0.65, 68, 0.1, 0xffffff, 52 * j);
+    }
+    part(1.1, 0.6, 68, 0.1, 0xffffff);
+    for (let i = 0; i < 48; i++) {
+      const a = (i * pi) / 24,
+        c = Math.cos(a),
+        s = Math.sin(a),
+        angle = -Math.atan2(s * 60, c * 75);
+      for (let n = 0; n < 6; n++)
+        box(
+          (56 + n * 3) * c,
+          (41 + n * 3) * s,
+          1 + n * 3,
+          5,
+          11,
+          3.5,
+          n % 2 ? 0x3466a5 : 0x5fa4d8,
+          angle,
+        );
+      box(75 * c, 60 * s, 0.6, 5, 11, 20, 0x407395, angle);
+      box(78 * c, 63 * s, 0.6, 2, 3, 23, 0xffffff, angle);
+      box(68 * c, 53 * s, 22 + 2 * s * s, 24, 12, 2, 0xfff7ec, angle);
+    }
+  } else {
+    const mall = k === 2,
+      hotel = k === 0;
+    part(0.6, 51, 39, 9, mall ? 0xbf684f : 0x345974);
+    part(2, 52, 40, 5, 0x41758a);
+    part(7, 54, 43, 0.8, 0xffecd2);
+    part(9, 53, 42, 1.3, 0xfdf6df);
+    part(10.4, 48, 39, 0.4, 0x78a353);
+    part(4, 17, 7, 0.65, 0xfcdfae, 0, 21);
+    for (let i = -4; i <= 4; i++) part(0.6, 0.55, 40, 7, 0xfaf3df, i * 6);
+    const floors = mall ? 2 : hotel ? 17 : 29;
+    for (let n = 0; n < floors; n++) {
+      const w = mall ? 43 : hotel ? 44 - 6 * Math.floor(n / 5) : 32;
+      const z = hotel ? -n * 0.32 : 0;
+      part(
+        11 + n * 4,
+        w,
+        28,
+        4,
+        hotel ? 0x5093ad : mall ? 0xbf6344 : 0x316888,
+        0,
+        z,
+      );
+      part(
+        14 + n * 4,
+        w + (hotel ? 3 : 1),
+        hotel ? 31 : 29,
+        hotel ? 1.18 : 0.57,
+        hotel ? 0xfff5da : 0xa9cbd5,
+        0,
+        z,
+      );
+      for (let j = -3; j <= 3; j++)
+        for (const side of [-1, 1]) {
+          if (rand() < 0.29)
+            box(
+              side * (w / 2 + 0.1),
+              z + j * 3.5,
+              11.8 + n * 4,
+              0.25,
+              2,
+              1.9,
+              0xffcb81,
+              0,
+              0,
+              lights,
+            );
+          if (rand() < 0.32)
+            box(
+              (j * w) / 8,
+              z + side * 14.1,
+              11.8 + n * 4,
+              2.6,
+              0.25,
+              1.9,
+              0xffc06c,
+              0,
+              0,
+              lights,
+            );
+        }
+    }
+    part(11 + floors * 4, 20, 14, 3, 0xe5e1d6);
+    part(14 + floors * 4, 14, 8, 1, 0x83999e);
+  }
+  const group = new T.Group();
+  const solid = batch(new T.BoxGeometry(), boxes.splice(start));
+  solid.castShadow = solid.receiveShadow = true;
+  group.add(
+    solid,
+    batch(new T.IcosahedronGeometry(0.55, 0), leaves.splice(leafStart)),
+  );
+  if (lights.length) {
+    const windows = batch(new T.BoxGeometry(), lights);
+    windows.material.dispose();
+    windows.material = new T.MeshBasicMaterial();
+    windows.name = "lights";
+    windows.visible = dusk;
+    group.add(windows);
+  }
+  return group;
+}
+function orient(group, p) {
+  group.position.set(p.x, 4, p.z);
+  group.rotation.y = -axis - (p.q * pi) / 2;
+  group.updateMatrixWorld();
+}
+function dispose(o) {
+  if (!o) return;
+  o.removeFromParent();
+  o.traverse((m) => {
+    if (m.isMesh) {
+      m.dispose?.();
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+  });
+}
+function updateWindows() {
+  scene.traverse((o) => {
+    if (o.name === "lights") o.visible = dusk;
+  });
+}
+function refresh() {
+  dirty = true;
+  renderer.shadowMap.needsUpdate = true;
+  $("#undo").disabled = !history.length;
+}
+function rebuild() {
+  const old = new Map(models.splice(0).map((g) => [g.userData.item, g]));
+  for (const p of plan) {
+    const group = old.get(p) ?? parcel(p.k);
+    old.delete(p);
+    group.userData.item = p;
+    orient(group, p);
+    models.push(group);
+    scene.add(group);
+  }
+  old.forEach(dispose);
+  roads();
+  refresh();
+}
+// Only lay a street in a shared 16 m gap, never around an isolated lot.
+function roads() {
+  dispose(streets);
+  streets = null;
+  const start = boxes.length,
+    ends = [];
+  for (let i = 0; i < plan.length; i++)
+    for (let j = 0; j < i; j++) {
+      const p = plan[i],
+        o = plan[j];
+      if (i === edit?.index || j === edit?.index) continue;
+      const [w, d] = dims(p),
+        [a, b] = dims(o),
+        [u, v] = local(o, p);
+      const side =
+        Math.abs(v) < 0.1 && Math.abs(Math.abs(u) - (w + a) / 2 - 16) < 0.1;
+      if (
+        !side &&
+        !(Math.abs(u) < 0.1 && Math.abs(Math.abs(v) - (d + b) / 2 - 16) < 0.1)
+      )
+        continue;
+      const len = side ? Math.min(d, b) : Math.min(w, a);
+      const [dx, dz] = rotate(
+        side ? Math.sign(u) * (w / 2 + 8) : 0,
+        side ? 0 : Math.sign(v) * (d / 2 + 8),
+        axis,
+      );
+      const angle = axis + (side ? pi / 2 : 0);
+      const segment = (l, t, y, c, offset = 0) =>
+        box(
+          p.x + dx + Math.cos(angle) * offset,
+          p.z + dz + Math.sin(angle) * offset,
+          y,
+          l,
+          t,
+          0.16,
+          c,
+          -angle,
+        );
+      for (const sign of [-1, 1]) {
+        const x = p.x + dx + sign * (len / 2 + 8) * Math.cos(angle),
+          z = p.z + dz + sign * (len / 2 + 8) * Math.sin(angle);
+        const other = ends.find((t) => Math.hypot(t.x - x, t.z - z) < 0.1);
+        if (other && !other.joined) {
+          box(x, z, 4.13, 16, 16, 0.16, 0xf2ebdb, -angle);
+          box(x, z, 4.3, 16, 10, 0.16, 0x526278, -angle);
+          box(x, z, 4.31, 10, 16, 0.16, 0x526278, -angle);
+          other.joined = true;
+        } else if (!other) ends.push({ x, z });
+      }
+      segment(len, 16, 4.1, 0xf2ebdb);
+      segment(len, 10, 4.28, 0x526278);
+      for (let k = 4; k < len; k += 8)
+        segment(3, 0.45, 4.46, 0xffffff, k - len / 2);
+    }
+  if (boxes.length > start) {
+    streets = batch(new T.BoxGeometry(), boxes.splice(start));
+    streets.receiveShadow = true;
+  }
+}
 function panel(id) {
+  if (edit) cancel();
   for (const [btn, pane] of [
     ["build", "catalog"],
     ["angles", "views"],
@@ -607,143 +949,232 @@ $("#build").onclick = () => {
 };
 function choose(i) {
   selected = i;
-  choices.forEach((b, j) => b.classList.toggle("on", j === i));
-  $("#hint").textContent =
-    choices[i].querySelector("span").textContent + "を置く場所をタップ";
+  document
+    .querySelectorAll(".choices button")
+    .forEach((b, j) => b.classList.toggle("on", j === i));
+  $("#hint").textContent = labels[i] + "を置く場所をタップ";
 }
-choices.forEach((b, i) => (b.onclick = () => choose(i)));
+function thumbnails() {
+  const preview = new T.Scene(),
+    camera = new T.PerspectiveCamera(37, 1, 1, 1000);
+  preview.add(sun.clone(), hemi.clone());
+  renderer.setPixelRatio(1);
+  renderer.setSize(144, 144, false);
+  labels.forEach((name, k) => {
+    const obj = parcel(k);
+    preview.add(obj);
+    const h = [82, 12, 22, 130, 26][k],
+      r = Math.max(sizes[k][0] * 1.85, h * 1.87);
+    camera.position.set(r * 0.48, h * 0.46 + r * 0.59, r * 0.78);
+    camera.lookAt(0, h * 0.46, 0);
+    renderer.render(preview, camera);
+    const button = document.createElement("button");
+    button.innerHTML =
+      '<img alt="" src="' +
+      renderer.domElement.toDataURL() +
+      '"><span>' +
+      name +
+      "</span>";
+    button.onclick = () => choose(k);
+    $(".choices").append(button);
+    dispose(obj);
+  });
+  size();
+}
+thumbnails();
 choose(0);
-function construct({ x, z, k }) {
-  const start = boxes.length,
-    leafStart = leaves.length;
-  const part = (y, w, d, h, c) => box(x, z, 4 + y, w, d, h, c, -0.6);
-  const park = k === 1;
-  part(0.04, 72, 60, 0.4, park ? 0x85b856 : 0xffefcb);
-  if (park) {
-    part(0.48, 72, 4, 0.1, 0xf6deaa);
-    part(0.49, 5, 60, 0.1, 0xf6deaa);
-    part(0.6, 18, 18, 0.5, 0xfff7ed);
-    part(1.1, 15, 15, 0.25, 0x33baca);
-  } else if (k === 2) {
-    part(0.5, 58, 40, 14, 0xc46843);
-    part(2, 59, 41, 5, 0x284961);
-    part(8, 63, 44, 1, 0xffd48c);
-    part(14, 60, 41, 1, 0xfcf2db);
-    part(15, 43, 32, 1, 0x80ba64);
-    part(16, 19, 12, 4, 0xfff2df);
-  } else {
-    const hotel = k === 0,
-      h = hotel ? 76 : 128;
-    part(0.5, 54, 42, 9, 0x48778b);
-    part(9, 57, 45, 1.5, 0xfff7e4);
-    for (let i = 0; i < h; i += 4) {
-      const w = hotel ? 48 - Math.floor(i / 20) * 6 : 32;
-      part(10 + i, w, 28, 4, hotel ? 0x68aabc : 0x316589);
-      part(
-        13 + i,
-        w + (hotel ? 4 : 1),
-        hotel ? 32 : 29,
-        hotel ? 1.2 : 0.5,
-        hotel ? 0xfff3db : 0x9bc8dc,
-      );
-    }
-    part(10 + h, 20, 14, 4, 0xf5f2ed);
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = (i * pi) / 6;
-    tree(x + Math.cos(a) * 33, z + Math.sin(a) * 28, 4.6);
-  }
-  models.push([
-    batch(new T.BoxGeometry(), boxes.splice(start)),
-    batch(new T.IcosahedronGeometry(0.55, 0), leaves.splice(leafStart)),
-  ]);
+rebuild();
+const canvas = renderer.domElement,
+  picker = new T.Raycaster();
+function point(e) {
+  picker.setFromCamera(
+    {
+      x: (e.clientX / innerWidth) * 2 - 1,
+      y: 1 - (e.clientY / innerHeight) * 2,
+    },
+    cam,
+  );
+  const ray = picker.ray;
+  if (ray.direction.y >= -0.001) return null;
+  const { x, z } = ray.at((4 - ray.origin.y) / ray.direction.y, new V());
+  return { x, z };
+}
+function hit(groups) {
+  const hit = picker.intersectObjects(groups, true)[0];
+  return hit ? groups.indexOf(hit.object.parent) : -1;
+}
+$("#focus").onclick = () => {
+  const { x, z, k } = edit.p;
+  const factor = k === 4 ? 1.6 : 1;
+  controls.target.set(x, 5, z);
+  cam.position.set(x - 155 * factor, 330 * factor, z + 226 * factor);
+  controls.update();
+};
+function begin(p, index = -1) {
+  const group = parcel(p.k);
+  const [w, d] = sizes[p.k];
+  const base = new T.Mesh(
+    new T.BoxGeometry(w + 4, 0.28, d + 4),
+    new T.MeshBasicMaterial(),
+  );
+  base.position.y = 0.25;
+  group.add(base);
+  group.children[0].castShadow = false;
+  group.children[0].material.transparent = true;
+  group.children[0].material.opacity = 0.77;
+  edit = {
+    p: { ...p },
+    index,
+    group,
+    base,
+    others: plan.filter((_, i) => i !== index),
+  };
+  if (index >= 0) models[index].visible = false;
+  scene.add(group);
+  $("#delete").hidden = index < 0;
+  $("#copy").hidden = index < 0;
+  document.body.classList.add("editing");
+  roads();
+  refresh();
+  move(p, index < 0);
+}
+function move(pos, align = true) {
+  const raw = { ...edit.p, x: pos.x, z: pos.z };
+  edit.raw = raw;
+  let p = align && auto ? snap(raw, edit.others) : raw;
+  if (
+    p !== raw &&
+    issue(p, edit.others, site) &&
+    !issue(raw, edit.others, site)
+  )
+    p = raw;
+  edit.p = p;
+  const error = issue(p, edit.others, site);
+  orient(edit.group, p);
+  edit.base.material.color.set(error ? 0xff3625 : 0x12dc93);
+  edit.group.children[0].material.color.set(error ? 0xff7660 : 0xc2ffe6);
+  $("#confirm").disabled = !!error;
+  $("#message").textContent =
+    error ||
+    (p !== raw
+      ? "整列しました ・ 間に道路を追加"
+      : labels[p.k] + " ・ ドラッグかタップで移動");
   dirty = true;
 }
-plan.forEach(construct);
-$("#undo").disabled = !plan.length;
-function savePlan() {
-  $("#undo").disabled = !plan.length;
+function cancel() {
+  if (!edit) return;
+  if (edit.index >= 0) models[edit.index].visible = true;
+  dispose(edit.group);
+  edit = null;
+  document.body.classList.remove("editing");
+  roads();
+  refresh();
+}
+function save(next) {
+  plan = next;
+  rebuild();
   try {
     localStorage.setItem(storageKey, JSON.stringify(plan));
   } catch {
     $("#hint").textContent = "この端末には保存できません";
   }
-  dirty = true;
 }
+function commit(remove) {
+  if (!remove && issue(edit.p, edit.others, site)) return;
+  const { p, index } = edit,
+    next = plan.slice();
+  if (remove) next.splice(index, 1);
+  else next[index < 0 ? next.length : index] = p;
+  history.push(plan);
+  cancel();
+  save(next);
+  choose(p.k);
+}
+$("#confirm").onclick = () => commit(false);
+$("#delete").onclick = () => commit(true);
+$("#cancel").onclick = cancel;
 $("#undo").onclick = () => {
-  if (!plan.length) return;
-  for (const o of models.pop()) {
-    scene.remove(o);
-    o.dispose();
-    o.geometry.dispose();
-    o.material.dispose();
-  }
-  plan.pop();
-  choose(selected);
-  savePlan();
+  if (history.length) save(history.pop());
 };
-function place(e) {
-  const ray = new V(
-    (2 * e.clientX) / innerWidth - 1,
-    1 - (2 * e.clientY) / innerHeight,
-    0.5,
-  )
-    .unproject(cam)
-    .sub(cam.position);
-  if (ray.y >= 0) return;
-  const { x, z } = cam.position
-    .clone()
-    .addScaledVector(ray, (4 - cam.position.y) / ray.y);
-  // Transform the shoreline into lot-local coordinates. Test each segment
-  // against the padded parcel on both box axes and the segment normal.
-  function local(a, b) {
-    const dx = a - x,
-      dz = b - z,
-      c = Math.cos(0.6),
-      s = Math.sin(0.6);
-    return [dx * c + dz * s, -dx * s + dz * c];
+$("#rotate").onclick = () => {
+  edit.p.q = (edit.p.q + 1) % 4;
+  move(edit.p, false);
+};
+$("#copy").onclick = () => {
+  const p = edit.p,
+    [w, d] = dims(p);
+  cancel();
+  for (const [u, v] of [
+    [w + 16, 0],
+    [-w - 16, 0],
+    [0, d + 16],
+    [0, -d - 16],
+  ]) {
+    const [x, z] = rotate(u, v, axis),
+      copy = { ...p, x: p.x + x, z: p.z + z };
+    if (!issue(copy, plan, site)) {
+      begin(copy);
+      return;
+    }
   }
-  const shore = site.map((p) => local(...p));
-  const outside = shore.some(([a, b], i) => {
-    const [c, d] = shore[(i + 1) % shore.length];
-    return (
-      Math.min(a, c) <= 39 &&
-      Math.max(a, c) >= -39 &&
-      Math.min(b, d) <= 33 &&
-      Math.max(b, d) >= -33 &&
-      Math.abs(a * d - b * c) <= 39 * Math.abs(d - b) + 33 * Math.abs(c - a)
-    );
-  });
-  if (outside || !inside(site, x, z))
-    return ($("#hint").textContent = "砂色の土地の内側に置いてください");
-  if (
-    plan.some((p) => {
-      const [u, v] = local(p.x, p.z);
-      return Math.abs(u) < 76 && Math.abs(v) < 64;
-    })
-  )
-    return ($("#hint").textContent = "隣の施設からもう少し離してください");
-  const item = { x, z, k: selected };
-  plan.push(item);
-  construct(item);
-  choose(selected);
-  savePlan();
-}
-let tap = null;
+  begin(p);
+};
+$("#align").onclick = () => {
+  auto = !auto;
+  $("#align").textContent = auto ? "整列 ON" : "整列 OFF";
+  move(edit.raw);
+};
 const pointers = new Set();
-const canvas = renderer.domElement;
-canvas.addEventListener("pointerdown", (e) => {
-  pointers.add(e.pointerId);
-  tap =
-    pointers.size === 1 && e.button === 0 && !$("#catalog").hidden ? e : null;
-});
+let tap, drag;
+canvas.addEventListener(
+  "pointerdown",
+  (e) => {
+    pointers.add(e.pointerId);
+    tap = pointers.size === 1 && e.button === 0 ? e : null;
+    if (!tap) {
+      drag = null;
+      controls.enabled = true;
+      return;
+    }
+    const pos = point(e);
+    if (edit && pos && hit([edit.group]) >= 0) {
+      drag = { dx: edit.p.x - pos.x, dz: edit.p.z - pos.z };
+      controls.enabled = false;
+      canvas.setPointerCapture(e.pointerId);
+    }
+  },
+  true,
+);
 canvas.addEventListener("pointermove", (e) => {
-  if (tap && Math.hypot(tap.clientX - e.clientX, tap.clientY - e.clientY) > 7)
+  if (tap && Math.hypot(tap.clientX - e.clientX, tap.clientY - e.clientY) > 6)
     tap = null;
+  if (drag && edit && !tap) {
+    const p = point(e);
+    if (p) move({ x: p.x + drag.dx, z: p.z + drag.dz });
+  }
 });
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
-  canvas.addEventListener(event, (e) => {
-    pointers.delete(e.pointerId);
-    if (event === "pointerup" && tap && tap.pointerId === e.pointerId) place(e);
-    tap = null;
-  });
+  canvas.addEventListener(
+    event,
+    (e) => {
+      pointers.delete(e.pointerId);
+      if (event === "pointerup" && tap && tap.pointerId === e.pointerId) {
+        const p = point(e);
+        if (edit) {
+          if (!drag && p) move(p);
+        } else {
+          const i = hit(models);
+          if (i >= 0) {
+            panel("catalog");
+            begin(plan[i], i);
+          } else if (!$("#catalog").hidden && p && inside(site, p.x, p.z))
+            begin({ ...p, k: selected, q: 0 });
+          else if (!$("#catalog").hidden)
+            $("#hint").textContent = "明るいグレーのふ頭をタップ";
+        }
+      }
+      tap = drag = null;
+      controls.enabled = true;
+    },
+    true,
+  );

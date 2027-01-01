@@ -265,6 +265,75 @@
         width: min(70%, 400px);
       }
     }
+    nav {
+      grid-template-columns: 0.65fr 1.3fr 1.3fr;
+    }
+    .choices {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    .choices button {
+      padding: 2px;
+      min-width: 0;
+      height: 76px;
+      border-radius: 14px;
+    }
+    .choices img {
+      width: 100%;
+      max-height: 50px;
+      object-fit: contain;
+    }
+    .choices span {
+      font-size: clamp(10px, 2.8vw, 12px);
+    }
+    .choices .on {
+      color: #124c65;
+      background: #ddf4ff;
+      outline: 2px solid #2998bd;
+    }
+    #editor,
+    .editing #dock,
+    .editing .choices,
+    .editing #hint,
+    .editing aside,
+    button[hidden] {
+      display: none;
+    }
+    .editing #editor {
+      display: block;
+    }
+    #message {
+      text-align: center;
+      font-size: 13px;
+      margin: 5px 0;
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+      padding: 3px;
+    }
+    .actions button {
+      flex: 1;
+      font-size: 13px;
+      box-shadow: none;
+      border-radius: 15px;
+    }
+    .actions button {
+      padding: 0 2px;
+      font-size: 12px;
+    }
+    #delete {
+      color: #b83820;
+    }
+    #confirm {
+      background: #087765;
+      color: white;
+      flex: 2;
+    }
+    @media (max-width: 355px) {
+      nav button {
+        font-size: 11px;
+      }
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -286,16 +355,22 @@
     <section id="views" hidden>
       <nav>
         <button>全景</button><button>みなとみらい</button
-        ><button>ベイブリッジ</button><button>山下公園</button>
+        ><button>ベイブリッジ</button>
       </nav>
     </section>
     <section id="catalog" hidden>
       <div id="hint" role="status">施設を選んで砂色の土地をタップ</div>
-      <div class="choices">
-        <button>🏨<span>ホテル</span></button
-        ><button>🌳<span>公園</span></button
-        ><button>🏬<span>商業施設</span></button
-        ><button>🏢<span>オフィス</span></button>
+      <div class="choices"></div>
+      <div id="editor">
+        <div id="message" role="status"></div>
+        <div class="actions">
+          <button id="focus">寄る</button><button id="rotate">↻ 90°</button
+          ><button id="align">整列 ON</button><button id="copy">複製</button
+          ><button id="delete">撤去</button>
+        </div>
+        <div class="actions">
+          <button id="cancel">取消</button><button id="confirm">決定</button>
+        </div>
       </div>
     </section>
     <div id="dock">
@@ -339,10 +414,10 @@
   <dialog id="info">
     <b>山下ふ頭を見渡す</b>
     <p>
-      一本指で移動。二本指をそろえて左右に動かすと回転、上下で傾き、開くと拡大。「つくる」で施設を選び、敷地をタップして配置します。矢印で一つずつ取り消せます。配置はこのブラウザに保存します。
+      一本指で移動。二本指をそろえて左右に動かすと回転、上下で傾き、開くと拡大。「つくる」で施設を選び、敷地をタップ。位置と向きを調整して決定します。隣の施設に寄せると自動整列して道ができます。配置済みの施設はタップで移動・複製・撤去できます。矢印で一つずつ取り消せます。配置はこのブラウザに保存します。
     </p>
     <p>
-      景観プレビュー 02 ｜
+      街づくりプレビュー 03 ｜
       更地の陸側境界は暫定です。周辺の建物・植栽・船舶・橋は簡略化したイメージです。
     </p>
     <a href="sources.html">地図・3Dデータの出典</a
@@ -353,7 +428,7 @@
     ><button onclick="this.parentElement.close()">戻る</button>
   </dialog>
   <script type="module">
-    import("./view.js?v=2").catch((e) => {
+    import("./view.js?v=3").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);
