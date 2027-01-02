@@ -5,6 +5,11 @@
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   />
   <link rel="icon" href="data:," /><title>もしマチ ｜ 横浜・山下ふ頭</title>
+  <meta property="og:title" content="もしマチ ｜ 横浜・山下ふ頭" />
+  <meta property="og:description" content="山下ふ頭が白紙になったら、あなたはどんな街をつくる？ スマホで街を描いて、自分だけの再開発案をシェアしよう。" />
+  <meta property="og:image" content="https://ebiyaro.github.io/city/moshi/night-v5.png" />
+  <meta property="og:image:alt" content="もしマチで作った山下ふ頭の夜景の一例" />
+  <meta name="twitter:card" content="summary_large_image" />
   <style>
     * {
       box-sizing: border-box;
@@ -416,6 +421,122 @@
     #pan {
       max-width: 55px;
     }
+    #photo {
+      width: min(94%, 445px);
+      padding: 0 16px 16px;
+      max-height: 94dvh;
+      line-height: 1.5;
+      font-size: 13px;
+      border-radius: 22px;
+      overscroll-behavior: contain;
+      background: white;
+    }
+    #photoTop,
+    #photo .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #photoTop {
+      position: sticky;
+      top: 0;
+      background: white;
+      z-index: 2;
+      font-size: 18px;
+      padding: 5px 0;
+    }
+    #photo button,
+    #xpost {
+      margin: 0;
+      font-size: 14px;
+      border-radius: 13px;
+      box-shadow: none;
+      padding: 0 8px;
+      text-decoration: none;
+      display: grid;
+      place-items: center;
+    }
+    #photo button[hidden] {
+      display: none;
+    }
+    #photoTop button {
+      background: #eef4f7;
+      color: #163952;
+      font-size: 25px;
+    }
+    #photo .preview {
+      background: #edf3f6;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    #photo img {
+      max-height: min(32dvh, 360px);
+      display: block;
+      margin: auto;
+      max-width: 100%;
+      width: auto;
+    }
+    #photo input[type="text"],
+    #photo select,
+    #postText {
+      appearance: auto;
+      background: #f3f7f9;
+      border: 1px solid #d5e1e7;
+      border-radius: 10px;
+      color: #153043;
+      font: 500 16px system-ui;
+      padding: 8px;
+      min-width: 0;
+      width: 100%;
+    }
+    #photo .row {
+      margin: 8px 0;
+    }
+    #photo select {
+      width: auto;
+      font-size: 14px;
+    }
+    #photo input[type="checkbox"] {
+      accent-color: #14705f;
+    }
+    #photo #amount {
+      flex: 1;
+    }
+    #photo em {
+      font-style: normal;
+      font-size: 11px;
+      color: #587284;
+    }
+    #photo #native {
+      background: #d95024;
+      width: 100%;
+      color: white;
+    }
+    #photo #download,
+    #photo #xpost {
+      flex: 1;
+      height: 44px;
+    }
+    #photo #xpost {
+      background: #111;
+      color: white;
+    }
+    #photo p,
+    #result {
+      color: #526a7b;
+      font-size: 12px;
+      margin: 6px 0;
+    }
+    #result {
+      text-align: center;
+    }
+    #photo details {
+      padding: 6px 0;
+    }
+    #postText {
+      height: 135px;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -523,21 +644,68 @@
   <dialog id="info">
     <b>山下ふ頭を見渡す</b>
     <p>
-      一本指で移動。二本指をそろえて左右に動かすと回転、上下で傾き、開くと拡大。「つくる」で施設を選び、敷地をタップ。位置と向きを調整して決定します。隣の施設に寄せると自動整列して道ができます。配置済みの施設はタップで移動・複製・撤去できます。矢印で一つずつ取り消せます。「緑地」で指を滑らせると塗れます。「移動」を押すと一本指で地図を動かせます。建物・道路の下の緑地は撤去すると戻ります。全面に塗った後も、この画面を開いている間は矢印で戻せます。配置と緑地はこのブラウザに保存します。
+      「昼間」をタップすると夕方、夜景の順に変わります。「撮影」で構想を画像にできます。一本指で移動。二本指をそろえて左右に動かすと回転、上下で傾き、開くと拡大。「つくる」で施設を選び、敷地をタップ。位置と向きを調整して決定します。隣の施設に寄せると自動整列して道ができます。配置済みの施設はタップで移動・複製・撤去できます。矢印で一つずつ取り消せます。「緑地」で指を滑らせると塗れます。「移動」を押すと一本指で地図を動かせます。建物・道路の下の緑地は撤去すると戻ります。全面に塗った後も、この画面を開いている間は矢印で戻せます。配置と緑地はこのブラウザに保存します。
     </p>
     <p>
-      街づくりプレビュー 04 ｜
+      街づくりプレビュー 05 ｜
       更地の陸側境界は暫定です。周辺の建物・植栽・船舶・橋は簡略化したイメージです。
     </p>
     <a href="sources.html">地図・3Dデータの出典</a
     ><button onclick="this.parentElement.close()">閉じる</button>
   </dialog>
-  <dialog id="photo">
-    <img alt="横浜港の撮影画像" /><button id="save">画像を保存・共有</button
-    ><button onclick="this.parentElement.close()">戻る</button>
+  <dialog id="photo" aria-labelledby="shareTitle">
+    <div id="photoTop">
+      <strong id="shareTitle">開発案をシェア</strong
+      ><button aria-label="閉じる" onclick="this.closest('dialog').close()">
+        ×
+      </button>
+    </div>
+    <div class="preview"><img alt="横浜港の撮影画像" /></div>
+    <div class="row">
+      <select id="format" aria-label="画像の比率">
+        <option value="portrait">縦 4:5</option>
+        <option value="wide">横 16:9</option>
+        <option value="screen">画面の比率</option>
+      </select>
+      <label><input type="checkbox" id="logo" checked /> ロゴを入れる</label>
+    </div>
+    <label
+      >コンセプト <em>任意</em
+      ><input
+        type="text"
+        id="concept"
+        maxlength="26"
+        placeholder="例　海と森をつなぐスタジアム"
+    /></label>
+    <label class="row"
+      >想定事業費 <em>任意</em
+      ><input
+        type="text"
+        id="amount"
+        maxlength="9"
+        inputmode="numeric"
+        placeholder="例 1800"
+      />億円</label
+    >
+    <div id="result" role="status"></div>
+    <button id="native" hidden>画像と投稿文を共有</button>
+    <div class="row">
+      <button id="download">画像を保存</button
+      ><a id="xpost" rel="noopener noreferrer" target="_blank"
+        >𝕏 投稿画面へ ↗</a
+      >
+    </div>
+    <p>
+      Xの投稿画面には本文とURLが入ります。保存した画像を添付してください。URLはゲームの入口です。共有先によっては本文の貼り付けが必要です。
+    </p>
+    <details>
+      <summary>投稿文を確認・コピー</summary>
+      <textarea readonly id="postText" aria-label="投稿文"></textarea
+      ><button id="copyText">投稿文をコピー</button>
+    </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=4").catch((e) => {
+    import("./view.js?v=5").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

@@ -246,7 +246,7 @@ export function createGarden(site, ground, inside, scene) {
     );
     const blooms = planting(
       new T.IcosahedronGeometry(0.54, 0),
-      samples.length * 3,
+      samples.length * 6,
       false,
     );
     const palette = [0x3d844f, 0x549343, 0x84af4d, 0x2b7551, 0x649e45];
@@ -271,17 +271,19 @@ export function createGarden(site, ground, inside, scene) {
       }
       if (clearance < 7) continue;
       if (value === flower) {
-        for (let i = 0; i < 3; i++) {
-          const u = phase * 6 + i * 2.09;
+        for (let i = 0; i < 6; i++) {
+          const u = phase * 6 + i * 2.4;
           put(
             blooms,
-            x + 2.6 * Math.cos(u),
-            4.8,
-            z + 2.6 * Math.sin(u),
-            4 + scale,
-            2.2,
-            4 + scale,
-            [0xf6adb6, 0xffde65, 0xfff5da, 0xdf7289][Math.floor(scale * 4)],
+            x + (1.2 + i * 0.61) * Math.cos(u),
+            4.48,
+            z + (1.2 + i * 0.61) * Math.sin(u),
+            2.4 + scale,
+            1.05,
+            2.4 + scale,
+            [0xf6adb6, 0xffde65, 0xfff5da, 0xdf7289][
+              Math.floor((scale * 4 + i * 0.22) % 4)
+            ],
             u,
           );
         }

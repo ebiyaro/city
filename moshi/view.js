@@ -51,10 +51,15 @@ const sky = new T.Mesh(
   new T.ShaderMaterial({
     depthWrite: false,
     depthTest: false,
-    uniforms: { dusk: { value: 0 }, pitch: { value: 0 }, scale: { value: 1 } },
+    uniforms: {
+      night: { value: 0 },
+      dusk: { value: 0 },
+      pitch: { value: 0 },
+      scale: { value: 1 },
+    },
     vertexShader:
       "varying vec2 st;void main(){st=position.xy;gl_Position=vec4(st,1.,1.);}",
-    fragmentShader: `varying vec2 st;uniform float dusk;uniform mat4 projectionMatrix;
+    fragmentShader: `varying vec2 st;uniform float night,dusk;uniform mat4 projectionMatrix;
  void main(){
  vec3 ray=normalize(vec3(st/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.)*mat3(viewMatrix));
  float y=clamp(ray.y,0.,1.);
@@ -63,7 +68,11 @@ const sky = new T.Mesh(
  evening=mix(evening,vec3(.12,.18,.4),smoothstep(.10,.44,y));
  evening+=vec3(.42,.34,.11)*exp(-dist*6.)+vec3(.5,.63,.7)*(1.-smoothstep(.016,.019,dist));
  vec3 c=mix(mix(vec3(.93,.96,.99),vec3(.15,.59,.94),sqrt(y)),evening,dusk);
-  gl_FragColor=vec4(c,1.);}`,
+  vec3 dark=mix(vec3(.17,.245,.425),vec3(.021,.045,.136),smoothstep(0.,.43,y));
+ vec2 cell=floor(vec2(atan(ray.z,ray.x),ray.y)*880.);
+ float star=step(.9986,fract(sin(dot(cell,vec2(53.6,71.23)))*4712.));
+ dark+=star*.4*smoothstep(.14,.5,y);
+ gl_FragColor=vec4(mix(c,dark,night),1.);}`,
   }),
 );
 sky.frustumCulled = false;
@@ -107,9 +116,9 @@ for (let i = 0; i < 2; i++) {
 const water = new T.Mesh(
   new T.PlaneGeometry(32000, 32000),
   new T.ShaderMaterial({
-    uniforms: { dusk: { value: 0 }, time: { value: 0 } },
+    uniforms: { night: { value: 0 }, dusk: { value: 0 }, time: { value: 0 } },
     vertexShader: `varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader: `varying vec3 p;uniform float dusk,time;
+    fragmentShader: `varying vec3 p;uniform float night,dusk,time;
  float hash(vec2 v){vec3 a=fract(v.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  float wave(vec2 v){vec2 i=floor(v),u=fract(v);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
  void main(){
@@ -124,7 +133,16 @@ const water = new T.Mesh(
  base=mix(base,sunset,dusk);
  base+=.13*(n-.5)+(1.-dusk)*sun*vec3(.13,.105,.05);
  base+=smoothstep(.865-.11*sun,.98-.08*sun,n)*.67*vec3(1.,.92,.76);
- gl_FragColor=vec4(mix(base,mix(vec3(.93,.96,.99),vec3(.91,.59,.47),dusk),smoothstep(800.,11200.,d)),1.);}`,
+ if(night>.5){
+ vec2 direction=normalize(v.xz);
+ float towardCity=smoothstep(.35,.96,dot(direction,normalize(vec2(1.,.31))));
+ float streak=wave(vec2(atan(direction.y,direction.x)*87.+(n-.5)*.87,1.2));
+ float light=smoothstep(.53,.93,streak)*smoothstep(.24,.84,n)*(.14+.60*towardCity);
+ base=mix(vec3(.014,.055,.125),vec3(.056,.21,.375),n*n);
+ base+=light*mix(vec3(.42,.67,1.),vec3(1.,.57,.19),wave(floor(direction*48.)))*pow(1.-v.y,1.5);
+ }
+ vec3 horizon=mix(mix(vec3(.93,.96,.99),vec3(.91,.59,.47),dusk),vec3(.17,.245,.425),night);
+ gl_FragColor=vec4(mix(base,horizon,smoothstep(800.,11200.,d)),1.);}`,
   }),
 );
 water.rotation.x = -pi / 2;
@@ -150,7 +168,7 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=4";
+import { createGarden } from "./garden.js?v=5";
 const garden = createGarden(site, ground, inside, scene);
 const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
@@ -168,9 +186,21 @@ ground.material.onBeforeCompile = (shader) => {
       `#include <color_fragment>
  vec2 xy=worldXY;
  float lawn=smoothstep(.04,.15,diffuseColor.g-diffuseColor.r);
- diffuseColor.rgb*=1.+lawn*(.055*sin(xy.x*.29+xy.y*.2)+.05*sin(xy.y*.051-xy.x*.07));
+ vec2 along=mat2(.825,-.565,.565,.825)*vec2(xy.x,-xy.y);
+ float footprint=length(fwidth(xy));
+ float closeUp=1.-smoothstep(.6,3.,footprint);
+ float variation=sin(xy.x*.21+sin(xy.y*.2))*cos(xy.y*.36)+.45*sin(xy.x*.57+xy.y*.29);
+ float stripe=sin(along.x*.86+sin(along.y*.03)*.5);
+ diffuseColor.rgb*=1.+lawn*(.034*stripe+.07*variation);
+ vec2 tile=along/vec2(2.4,1.2);
+ tile.x+=.5*mod(floor(tile.y),2.);
+ vec2 joint=min(fract(tile),1.-fract(tile));
+ float gap=1.-smoothstep(.005,.06,min(joint.x,joint.y));
+ float stone=fract(sin(dot(floor(tile),vec2(27.1,53.7)))*943.);
+ diffuseColor.rgb*=1.+(1.-lawn)*closeUp*((stone-.5)*.2-gap*.17);
+
  float grain=fract(sin(dot(floor(xy*.8),vec2(7.32,28.13)))*465.6);
- diffuseColor.rgb*=.95+.035*grain+.026*sin(xy.x*.06)*sin(xy.y*.058)+.022*sin(xy.x*.016+xy.y*.017);
+ diffuseColor.rgb*=.94+.105*grain+.026*sin(xy.x*.06)*sin(xy.y*.058)+.022*sin(xy.x*.016+xy.y*.017);
  `,
     );
 };
@@ -297,6 +327,7 @@ function wheel(x, z) {
     z,
   );
   hoop.rotation.y = angle;
+  hoop.name = "wheel";
   for (let i = 0; i < 40; i++) {
     const a = (i * pi) / 20;
     box(x, z, 62, 102, 1, 0.6, 0xd56448, angle, a);
@@ -543,7 +574,63 @@ skyline.material.onBeforeCompile = (shader) => {
     );
 };
 batch(new T.IcosahedronGeometry(0.55, 0), leaves);
-let dusk = false;
+// A single instanced layer keeps the quay and bridge readable from across the bay.
+const bulbs = [];
+for (let i = 0; i < site.length; i++) {
+  const [x, z] = site[i],
+    [a, b] = site[(i + 1) % site.length];
+  const steps = Math.ceil(Math.hypot(x - a, z - b) / 27);
+  for (let j = 0; j < steps; j++)
+    box(
+      x + ((a - x) * j) / steps,
+      z + ((b - z) * j) / steps,
+      4.5,
+      1.6,
+      1.6,
+      1.8,
+      0xffd88c,
+      0,
+      0,
+      bulbs,
+    );
+}
+for (let j = -40; j <= 40; j++)
+  box(1280 + j * 23, -965 + j * 10, 62, 4, 5, 2, 0x9beaff, 0, 0, bulbs);
+for (const side of [-1, 1])
+  for (let y = 64; y < 176; y += 6)
+    box(
+      1280 + side * 230,
+      -965 + side * 100 - 18,
+      y,
+      13,
+      11,
+      2,
+      0xe4faff,
+      0,
+      0,
+      bulbs,
+    );
+for (let i = 0; i < 48; i++) {
+  const a = (i * pi) / 24;
+  box(
+    -2109 + 51 * Math.cos(a) * Math.cos(1.18),
+    -1040 - 51 * Math.cos(a) * Math.sin(1.18),
+    61 + 51 * Math.sin(a),
+    5,
+    5,
+    4,
+    [0xfa769b, 0x76d2fc, 0xffde96][Math.floor(i / 16)],
+    0,
+    0,
+    bulbs,
+  );
+}
+const portLights = batch(new T.BoxGeometry(), bulbs);
+portLights.material.dispose();
+portLights.material = new T.MeshBasicMaterial();
+let timeOfDay = 0,
+  dusk = false,
+  night = false;
 function lighting() {
   nightLights.value = +dusk;
   hills.forEach((h, i) =>
@@ -561,12 +648,37 @@ function lighting() {
   hemi.intensity = dusk ? 1.08 : 1.55;
   scene.fog = new T.FogExp2(dusk ? 0xd89080 : 0xc3e2ff, 0.00019);
   document.body.style.background = dusk ? "#ffb887" : "#b9ddff";
-  for (let o of [sky, water]) o.material.uniforms.dusk.value = +dusk;
+  if (night) {
+    hills.forEach((h, i) => h.material.color.set([0x16203a, 0x263459][i]));
+    sun.position.set(800, 1200, 600);
+    sun.color.set(0x8ea9ff);
+    sun.intensity = 0.31;
+    hemi.color.set(0x8eb2fa);
+    hemi.groundColor.set(0x516697);
+    hemi.intensity = 0.56;
+    scene.fog = new T.FogExp2(0x203559, 0.00017);
+    document.body.style.background = "#10233e";
+  }
+  portLights.visible = dusk;
+  scene.getObjectByName("wheel").material.emissive.set(night ? 0xff608e : 0);
+  for (const o of [sky, water]) {
+    o.material.uniforms.dusk.value = +dusk;
+    o.material.uniforms.night.value = +night;
+  }
 }
 lighting();
+const dayIcon = $("#light svg").innerHTML;
 $("#light").onclick = () => {
-  dusk = !dusk;
-  $("#light span").textContent = dusk ? "夕方" : "昼間";
+  timeOfDay = (timeOfDay + 1) % 3;
+  dusk = timeOfDay > 0;
+  night = timeOfDay === 2;
+  $("#light span").textContent = ["昼間", "夕方", "夜景"][timeOfDay];
+  $("#light svg").innerHTML = night
+    ? '<path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>'
+    : dusk
+      ? '<path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v4m-9 2 2 2m14 0 2-2"/>'
+      : dayIcon;
+
   lighting();
   updateWindows();
   draw();
@@ -623,51 +735,27 @@ function frame(t) {
 draw();
 $("#loading").remove();
 requestAnimationFrame(frame);
-$("#shoot").onclick = () => {
-  draw();
-  const output = document.createElement("canvas");
-  output.width = renderer.domElement.width;
-  output.height = renderer.domElement.height;
-  const ctx = output.getContext("2d");
-  ctx.drawImage(renderer.domElement, 0, 0);
-  const unit = Math.max(10, output.width * 0.012);
-  ctx.fillStyle = "#102f47bf";
-  ctx.fillRect(0, output.height - 2.4 * unit, output.width, 2.4 * unit);
-  ctx.font = unit + "px sans-serif";
-  ctx.fillStyle = "white";
-  ctx.fillText(
-    "もしマチ   /   © OpenStreetMap contributors  ·  国土交通省 PLATEAU・国土数値情報",
-    unit,
-    output.height - 0.8 * unit,
-    output.width - 2 * unit,
-  );
-  output.toBlob((blob) => {
-    if (!blob) return;
-    const file = new File([blob], "moshimachi.png", { type: "image/png" });
-    const url = URL.createObjectURL(file);
-    $("#photo img").src = url;
-    $("#photo").onclose = () => URL.revokeObjectURL(url);
-    $("#photo").showModal();
-    $("#save").onclick = async () => {
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: "もしマチ 横浜・山下ふ頭",
-          });
-          return;
-        } catch (e) {
-          if (e.name === "AbortError") return;
-        }
-      }
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name;
-      a.click();
-    };
-  });
-};
-
+import { installShare } from "./share.js?v=5";
+installShare((w, h) => {
+  const old = cam.aspect,
+    ratio = renderer.getPixelRatio();
+  const frame = document.createElement("canvas");
+  frame.width = w;
+  frame.height = h;
+  try {
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+    draw();
+    frame.getContext("2d").drawImage(renderer.domElement, 0, 0);
+  } finally {
+    renderer.setPixelRatio(ratio);
+    size();
+    draw();
+  }
+  return frame;
+});
 import { axis, dims, rotate, snap, issue, local, sizes } from "./layout.js";
 const storageKey = "moshimachi.yamashita.1";
 const labels = ["ホテル", "公園", "商業施設", "オフィス", "スタジアム"];
