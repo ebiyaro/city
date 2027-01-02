@@ -204,7 +204,7 @@ export function installShare(capture, encode, pose, suggest) {
     ready(false);
     $("#shoot").disabled = true;
     try {
-      baseURL = service + "?v=15#p=" + (await encode());
+      baseURL = service + "?v=16#p=" + (await encode());
     } catch {
       baseURL = service;
     } finally {

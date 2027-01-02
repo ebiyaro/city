@@ -1142,6 +1142,14 @@
       justify-content: center;
       white-space: nowrap;
     }
+    #starter a {
+      font-size: clamp(9px, 2.5vw, 11px);
+      letter-spacing: -0.3px;
+    }
+    #categories button {
+      font-size: clamp(10px, 2.9vw, 12px);
+      white-space: nowrap;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -1176,7 +1184,7 @@
   </aside>
   <footer>
     <section id="invalid" hidden>
-      案を開けませんでした。元の保存データを表示しています。<a href="?v=15"
+      案を開けませんでした。元の保存データを表示しています。<a href="?v=16"
         >閉じる</a
       >
     </section>
@@ -1184,11 +1192,12 @@
       <strong style="font-size: 17px">山下ふ頭、あなたならどうする？</strong
       ><br />「つくる」で白紙から。作例も試せます。
       <div>
-        <a href="?v=15&sample=0"
+        <a href="?v=16&sample=3"><img src="sample16.jpg" alt="" />潮風テラス</a
+        ><a href="?v=16&sample=0"
           ><img src="sample14-0.jpg" alt="" />海まで続く森</a
-        ><a href="?v=15&sample=1"
+        ><a href="?v=16&sample=1"
           ><img src="sample14-1.jpg" alt="" />海風のスタジアム</a
-        ><a href="?v=15&sample=2"
+        ><a href="?v=16&sample=2"
           ><img src="sample14-2.jpg" alt="" />一泊したくなる港</a
         >
       </div>
@@ -1197,7 +1206,7 @@
       <strong id="planTitle" dir="auto"></strong>
       <button id="remix">この案を作り替える</button
       ><span id="draft">このタブで仮保存<br />撮影からリンクを保存</span
-      ><a href="?v=15">自分の案へ</a>
+      ><a href="?v=16">自分の案へ</a>
     </section>
     <section id="garden" hidden>
       <div id="guide" role="status">指でなぞって植栽 ・ 二本指で拡大</div>
@@ -1260,7 +1269,7 @@
       </div>
       <div id="categories" role="group" aria-label="施設の種類">
         <button>基本</button><button>観光</button><button>生活・IR</button
-        ><button>シンボル</button>
+        ><button>シンボル</button><button>水辺</button>
       </div>
       <div class="choices"></div>
       <div id="editor">
@@ -1388,7 +1397,7 @@
     <details>
       <summary>夜景にする・撮影する</summary>
       <p>
-        道を引いたら「視点」の「通りへ」で人や車を近くから眺められます。「昼間」をタップすると夕方、夜景の順に切り替わります。「撮影」の「白紙と比較」で、ゲーム内の更地と提案を同じ構図で並べられます。画像にコンセプトや想定事業費を入れて共有できます。
+        道を引いたら「視点」の「通りへ」で人や車を近くから眺められます。「昼間」をタップすると夕方、夜景の順に切り替わります。「撮影」の構図から施設を選ぶと、その建物に寄れます。「白紙と比較」で、ゲーム内の更地と提案を同じ構図で並べられます。画像にコンセプトや想定事業費を入れて共有できます。
       </p>
     </details>
     <details>
@@ -1401,9 +1410,10 @@
       </p>
       <a href="sources.html">地図・3Dデータの出典</a>
       <p>保存中の案を残して作例を見る</p>
-      <a href="?v=15&sample=0">海まで続く森</a> ・
-      <a href="?v=15&sample=1">海風のスタジアム</a> ・
-      <a href="?v=15&sample=2">一泊したくなる港</a>
+      <a href="?v=16&sample=3">潮風テラス</a> ・
+      <a href="?v=16&sample=0">海まで続く森</a> ・
+      <a href="?v=16&sample=1">海風のスタジアム</a> ・
+      <a href="?v=16&sample=2">一泊したくなる港</a>
     </details>
   </dialog>
   <dialog id="photo" aria-labelledby="shareTitle">
@@ -1419,6 +1429,7 @@
         <option value="bridge">ベイブリッジ</option>
         <option value="all">ふ頭全体</option>
         <option value="current">編集画面の視点</option>
+        <optgroup id="subjects" label="施設に寄る"></optgroup>
       </select>
       <button type="button" aria-pressed="false" id="compare">
         白紙と比較
@@ -1468,7 +1479,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=15").catch((e) => {
+    import("./view.js?v=16").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

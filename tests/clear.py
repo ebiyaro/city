@@ -38,6 +38,10 @@ with sync_playwright() as pw:
     original = state()
     assert page.locator(".choices img").count() == 5
     page.tap("#build")
+    page.get_by_role("button", name="水辺", exact=True).tap()
+    assert page.locator(".choices button:visible").count() == 5
+    page.get_by_role("button", name="噴水広場", exact=True).tap()
+    assert "噴水広場" in page.inner_text("#hint")
     page.get_by_role("button", name="シンボル", exact=True).tap()
     assert page.locator(".choices button:visible").count() == 5
     page.get_by_role("button", name="音楽堂", exact=True).tap()
@@ -115,6 +119,7 @@ with sync_playwright() as pw:
     page.tap("#light")
     page.tap("#shoot")
     page.wait_for_selector("#photo[open]")
+    page.select_option("#composition", "lot-0")
     page.tap("#compare")
     page.wait_for_function("!document.querySelector('#download').disabled")
     assert page.locator("#photo img").evaluate("img=>img.naturalHeight") == 1350
@@ -126,7 +131,7 @@ with sync_playwright() as pw:
     page.select_option("#composition", "current")
     link = parse_qs(urlsplit(page.get_attribute("#xpost", "href")).query)["url"][0]
     assert "#p=" in link
-    page.goto(f"http://127.0.0.1:{server.server_port}/moshi/?v=15#" + urlsplit(link).fragment)
+    page.goto(f"http://127.0.0.1:{server.server_port}/moshi/?v=16#" + urlsplit(link).fragment)
     ready()
     assert page.inner_text("#light") == "夜景"
     assert page.inner_text("#planTitle") == "海と空 & 横浜"

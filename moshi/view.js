@@ -177,8 +177,8 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=15";
-import { example, encode, decode, themes } from "./plans.js?v=14";
+import { createGarden } from "./garden.js?v=16";
+import { example, encode, decode, themes } from "./plans.js?v=16";
 const params = new URLSearchParams(location.search);
 const snapshotParams = new URLSearchParams(location.hash.slice(1));
 const shared = location.hash.startsWith("#p=");
@@ -311,8 +311,8 @@ function line(x, z, X, Z, y, w, h, c) {
     Math.atan2(z - Z, X - x),
   );
 }
-function tree(x, z, y = 3) {
-  const size = 6 + rand() * 6;
+function tree(x, z, y = 3, scale = 1) {
+  const size = (6 + rand() * 6) * scale;
   box(x, z, y, 1, 1, 5, 0x664f3e);
   box(
     x,
@@ -974,16 +974,19 @@ function frame(t) {
 draw();
 $("#loading").remove();
 requestAnimationFrame(frame);
-import { installShare } from "./share.js?v=15";
+import { installShare } from "./share.js?v=16";
 // Project parcel corners onto both camera axes, including depth in the fit.
 function compose(view, compare = false) {
   if (view === "current") return;
+  const subject = /^lot-[0-9]+$/.test(view)
+    ? plan[Number(view.slice(4))]
+    : null;
   const corners = [];
   const heights = [
     86, 14, 24, 134, 32, 94, 32, 30, 18, 155, 52, 114, 40, 20, 24, 115, 52, 156,
-    46, 48,
+    46, 48, 14, 16, 19, 52, 14,
   ];
-  for (const p of plan) {
+  for (const p of subject ? [subject] : plan) {
     const [w, d] = dims(p);
     for (const a of [-w / 2, w / 2])
       for (const b of [-d / 2, d / 2]) {
@@ -1007,13 +1010,18 @@ function compose(view, compare = false) {
       ? new V(-0.83, 0.24, 0.53)
       : new V(0.87, view === "all" ? 0.65 : compare ? 0.228 : 0.3, 0.415)
   ).normalize();
+  if (subject) {
+    // Look across the entrance from the front corner, following the parcel rotation.
+    const [x, z] = rotate(0.32, 1, axis + (subject.q * pi) / 2);
+    dir.set(x, subject.k === 22 ? 0.61 : 0.34, z).normalize();
+  }
   cam.position.copy(center).add(dir);
   cam.lookAt(center);
   cam.fov = cam.aspect < 1 ? 52 : 39;
   const right = new V(1, 0, 0).applyQuaternion(cam.quaternion),
     up = new V(0, 1, 0).applyQuaternion(cam.quaternion);
   const t = Math.tan((cam.fov * pi) / 360);
-  let distance = 135;
+  let distance = subject ? 90 : 135;
   for (const c of corners) {
     c.sub(center);
     distance = Math.max(
@@ -1095,8 +1103,9 @@ import {
   issue,
   local,
   sizes,
-} from "./layout.js?v=12";
+} from "./layout.js?v=16";
 const storageKey = "moshimachi.yamashita.1";
+import { waterfront as buildWaterfront } from "./waterfront.js?v=16";
 import { landmark } from "./landmarks.js?v=14";
 import { sculpt } from "./architecture.js?v=14";
 const labels = [
@@ -1120,6 +1129,11 @@ const labels = [
   "旋回タワー",
   "段丘テラス",
   "星空ドーム",
+  "海カフェ",
+  "噴水広場",
+  "野外劇場",
+  "灯台",
+  "港マルシェ",
 ];
 const history = [],
   models = [];
@@ -1159,7 +1173,12 @@ function parcel(k) {
     for (let j = -1; j <= 1; j += 2) {
       part(0.45, 7, d * 0.32, 0.26, 0x86af54, sign * (w / 2 - 6), j * d * 0.25);
       for (let i = -1; i <= 1; i++)
-        tree(sign * (w / 2 - 6), j * d * 0.25 + i * 7, 0.75);
+        tree(
+          sign * (w / 2 - 6),
+          j * d * 0.25 + i * 7,
+          0.75,
+          k >= 20 ? 0.66 : 1,
+        );
     }
   }
   for (const side of [-1, 1]) {
@@ -1185,7 +1204,8 @@ function parcel(k) {
       part(0.55, 5, 1.4, 0.7, 0xb18058, sign * 11, z);
     }
   }
-  if (k >= 5) landmark(k, box, lights, tree);
+  if (k >= 20) buildWaterfront(k, box, lights, tree);
+  else if (k >= 5) landmark(k, box, lights, tree);
   else if (green) {
     part(0.5, 72, 5, 0.1, 0xffecd1);
     part(0.5, 6, 60, 0.1, 0xffecd1);
@@ -1341,7 +1361,7 @@ function parcel(k) {
     solid,
     batch(new T.IcosahedronGeometry(0.55, 0), leaves.splice(leafStart)),
   );
-  if (k >= 15) sculpt(group, k, dusk);
+  if (k >= 15 && k < 20) sculpt(group, k, dusk);
   if (lights.length) {
     const windows = batch(new T.BoxGeometry(), lights);
     windows.material.dispose();
@@ -1393,6 +1413,23 @@ function refresh() {
   $("#clearAll").disabled = !plan.length && !garden.count;
 }
 function rebuild() {
+  const menu = $("#composition");
+  const selectedLot = menu.selectedOptions[0]?.parcel;
+  const group = $("#subjects");
+  group.replaceChildren();
+  const numbers = new Map();
+  for (const [index, p] of plan.entries()) {
+    const count = (numbers.get(p.k) || 0) + 1;
+    numbers.set(p.k, count);
+    const option = new Option(
+      labels[p.k] + (count > 1 ? " " + count : "") + "に寄る",
+      "lot-" + index,
+    );
+    option.parcel = p;
+    group.append(option);
+    if (p === selectedLot) option.selected = true;
+  }
+  group.hidden = !plan.length;
   const old = new Map(models.splice(0).map((g) => [g.userData.item, g]));
   for (const p of plan) {
     const group = old.get(p) ?? parcel(p.k);
@@ -1650,7 +1687,7 @@ function thumbnails(category) {
     preview.add(obj);
     const h = [
         82, 12, 22, 130, 26, 88, 27, 24, 15, 148, 48, 106, 33, 16, 20, 105, 44,
-        145, 42, 40,
+        145, 42, 40, 12, 14, 16, 50, 12,
       ][k],
       r = Math.max(sizes[k][0] * 1.85, h * 1.87);
     camera.position.set(r * 0.48, h * 0.46 + r * 0.59, r * 0.78);
@@ -1685,8 +1722,11 @@ try {
 choose(0);
 rebuild();
 if (source) {
-  const view = snapshotParams.get("view");
-  if (shared && ["city", "bridge", "all"].includes(view))
+  const view = shared ? snapshotParams.get("view") : params.get("focus");
+  if (
+    view !== "current" &&
+    Array.from($("#composition").options).some((o) => o.value === view)
+  )
     $("#composition").value = view;
   if (shared && snapshotParams.has("title")) {
     const title = snapshotParams.get("title").slice(0, 26);
@@ -1697,7 +1737,7 @@ if (source) {
     $("#planTitle").textContent = themes[Number(params.get("sample"))];
   const period = shared
     ? Number(snapshotParams.get("time"))
-    : [0, 1, 2][Number(params.get("sample"))];
+    : [0, 1, 2, 0][Number(params.get("sample"))];
   if (period === 1 || period === 2)
     for (let i = 0; i < period; i++) $("#light").click();
   if (reading) {

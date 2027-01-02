@@ -14,7 +14,7 @@ async function verify({ plan, layers }) {
   assert.deepEqual(await decode(code, site), { plan, layers });
   console.log(plan.length, "facilities", url.length, "characters");
 }
-for (let i = 0; i < 3; i++) await verify(example(i, site));
+for (let i = 0; i < 4; i++) await verify(example(i, site));
 const plan = [];
 for (let k = 0; k < 20; k++) {
   search: for (let radius = 0; radius < 600; radius += 10)

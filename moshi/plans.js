@@ -1,4 +1,4 @@
-import { axis, rotate, issue, sizes } from "./layout.js?v=12";
+import { axis, rotate, issue, sizes } from "./layout.js?v=16";
 function check(ok) {
   if (!ok) throw Error("案の形式または容量を確認してください");
 }
@@ -6,7 +6,12 @@ function position(u, v) {
   const [x, z] = rotate(u, v, axis);
   return [x - 163, z - 149];
 }
-export const themes = ["海まで続く森", "海風のスタジアム", "一泊したくなる港"];
+export const themes = [
+  "海まで続く森",
+  "海風のスタジアム",
+  "一泊したくなる港",
+  "潮風テラス",
+];
 export const examples = [
   [
     [14, 55, -188],
@@ -36,21 +41,67 @@ export const examples = [
     [14, 193, -105],
     [8, -241, 22],
   ],
+  [
+    [23, 53, -300],
+    [20, 74, -242, 3],
+    [24, 44, -163, 3],
+    [21, 79, -78],
+    [22, -53, -24, 3],
+    [20, 164, -83, 2],
+    [1, 44, 22],
+  ],
 ];
 export function example(i, site) {
-  const plan = examples[i].map(([k, u, v]) => {
+  const plan = examples[i].map(([k, u, v, q = 0]) => {
     const [x, z] = position(u, v);
-    return { x, z, k, q: 0 };
+    return { x, z, k, q };
   });
   const layers = [{ type: i === 0 ? "wood" : "grass", fill: true }];
   function paint(type, radius, ...points) {
     layers.push({
       type,
       radius,
-      points: points.map((p) => position(...p).map(Math.round)),
+      points: points.map((p) => position(...p).map((n) => Math.round(n) || 0)),
     });
   }
-  if (i) {
+  if (i === 3) {
+    paint("wood", 38, [-267, -247], [-245, 247], [11, 226], [130, 143]);
+    paint("wood", 24, [-174, -49], [-152, 86], [54, 92], [190, -16]);
+    paint("wood", 24, [322, -233], [337, -505]);
+    paint("wood", 15, [8, -245], [8, -284]);
+    paint("paving", 21, [80, -271], [85, -130], [63, -94], [2, -71]);
+    paint("flower", 10, [109, -307], [112, -225], [102, -139]);
+    paint("flower", 12, [-138, 36], [-12, 60], [70, 65], [125, 31]);
+    paint(
+      "walk",
+      6,
+      [91, -328],
+      [94, -277],
+      [109, -226],
+      [93, -175],
+      [98, -126],
+      [147, -121],
+      [197, -99],
+      [210, -52],
+      [147, -13],
+      [112, 36],
+      [53, 67],
+      [-99, 60],
+      [-129, 0],
+      [-108, -87],
+    );
+    paint("walk", 6, [8, -119], [8, -200], [28, -262], [94, -277]);
+    paint("walk", 6, [-6, -87], [0, -44], [34, -31], [111, -39], [147, -13]);
+    paint(
+      "road",
+      9,
+      [-304, 307],
+      [-222, 192],
+      [-164, 145],
+      [-99, 111],
+      [-99, 60],
+    );
+  } else if (i) {
     paint(
       "wood",
       35,
