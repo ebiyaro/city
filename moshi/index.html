@@ -1104,6 +1104,44 @@
     #planTitle:empty {
       display: none;
     }
+    #mapOptions #street[hidden] {
+      display: none;
+    }
+    #mapOptions #street {
+      background: #125864;
+      color: white;
+    }
+    #photo .framing {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    #photo #composition {
+      flex: 1;
+      margin: 0;
+      padding: 6px 4px;
+      height: 44px;
+    }
+    #photo #compare {
+      background: #e6f1f1;
+      color: #154d55;
+      font-size: 13px;
+      font-weight: 750;
+    }
+    #photo #compare[aria-pressed="true"] {
+      background: #145d54;
+      color: white;
+    }
+    #photo #compare[aria-pressed="true"]::before {
+      content: "✓ ";
+      display: inline;
+    }
+    #photo #compare {
+      display: flex;
+      justify-content: center;
+      white-space: nowrap;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -1138,7 +1176,7 @@
   </aside>
   <footer>
     <section id="invalid" hidden>
-      案を開けませんでした。元の保存データを表示しています。<a href="?v=14"
+      案を開けませんでした。元の保存データを表示しています。<a href="?v=15"
         >閉じる</a
       >
     </section>
@@ -1146,11 +1184,11 @@
       <strong style="font-size: 17px">山下ふ頭、あなたならどうする？</strong
       ><br />「つくる」で白紙から。作例も試せます。
       <div>
-        <a href="?v=14&sample=0"
+        <a href="?v=15&sample=0"
           ><img src="sample14-0.jpg" alt="" />海まで続く森</a
-        ><a href="?v=14&sample=1"
+        ><a href="?v=15&sample=1"
           ><img src="sample14-1.jpg" alt="" />海風のスタジアム</a
-        ><a href="?v=14&sample=2"
+        ><a href="?v=15&sample=2"
           ><img src="sample14-2.jpg" alt="" />一泊したくなる港</a
         >
       </div>
@@ -1159,7 +1197,7 @@
       <strong id="planTitle" dir="auto"></strong>
       <button id="remix">この案を作り替える</button
       ><span id="draft">このタブで仮保存<br />撮影からリンクを保存</span
-      ><a href="?v=14">自分の案へ</a>
+      ><a href="?v=15">自分の案へ</a>
     </section>
     <section id="garden" hidden>
       <div id="guide" role="status">指でなぞって植栽 ・ 二本指で拡大</div>
@@ -1208,7 +1246,8 @@
         ><button>ベイブリッジ</button><button>真上</button>
       </nav>
       <div id="mapOptions">
-        <button id="shoreAxis">岸壁にそろえる</button>
+        <button id="street" hidden>通りへ</button
+        ><button id="shoreAxis">岸壁にそろえる</button>
         <button id="grid" aria-pressed="false">
           グリッド <span>OFF</span>
         </button>
@@ -1349,7 +1388,7 @@
     <details>
       <summary>夜景にする・撮影する</summary>
       <p>
-        「昼間」をタップすると夕方、夜景の順に切り替わります。「撮影」で構図を選び、画像にコンセプトや想定事業費を入れて共有できます。
+        道を引いたら「視点」の「通りへ」で人や車を近くから眺められます。「昼間」をタップすると夕方、夜景の順に切り替わります。「撮影」の「白紙と比較」で、ゲーム内の更地と提案を同じ構図で並べられます。画像にコンセプトや想定事業費を入れて共有できます。
       </p>
     </details>
     <details>
@@ -1362,9 +1401,9 @@
       </p>
       <a href="sources.html">地図・3Dデータの出典</a>
       <p>保存中の案を残して作例を見る</p>
-      <a href="?v=14&sample=0">海まで続く森</a> ・
-      <a href="?v=14&sample=1">海風のスタジアム</a> ・
-      <a href="?v=14&sample=2">一泊したくなる港</a>
+      <a href="?v=15&sample=0">海まで続く森</a> ・
+      <a href="?v=15&sample=1">海風のスタジアム</a> ・
+      <a href="?v=15&sample=2">一泊したくなる港</a>
     </details>
   </dialog>
   <dialog id="photo" aria-labelledby="shareTitle">
@@ -1374,12 +1413,17 @@
         ×
       </button>
     </div>
-    <select id="composition" aria-label="撮影の構図">
-      <option value="city">おまかせ ・ みなとみらい</option>
-      <option value="bridge">ベイブリッジ</option>
-      <option value="all">ふ頭全体</option>
-      <option value="current">編集画面の視点</option>
-    </select>
+    <div class="framing">
+      <select id="composition" aria-label="撮影の構図">
+        <option value="city">おまかせ ・ みなとみらい</option>
+        <option value="bridge">ベイブリッジ</option>
+        <option value="all">ふ頭全体</option>
+        <option value="current">編集画面の視点</option>
+      </select>
+      <button type="button" aria-pressed="false" id="compare">
+        白紙と比較
+      </button>
+    </div>
     <div class="preview"><img alt="横浜港の撮影画像" /></div>
     <input id="concept" aria-label="案の題名" type="text" maxlength="26" />
     <details>
@@ -1424,7 +1468,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=14").catch((e) => {
+    import("./view.js?v=15").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

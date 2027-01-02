@@ -115,11 +115,18 @@ with sync_playwright() as pw:
     page.tap("#light")
     page.tap("#shoot")
     page.wait_for_selector("#photo[open]")
+    page.tap("#compare")
+    page.wait_for_function("!document.querySelector('#download').disabled")
+    assert page.locator("#photo img").evaluate("img=>img.naturalHeight") == 1350
+    assert page.is_disabled("#format")
+    assert state() == paths
+    page.tap("#compare")
+    assert page.is_enabled("#format")
     page.fill("#concept", "海と空 & 横浜")
     page.select_option("#composition", "current")
     link = parse_qs(urlsplit(page.get_attribute("#xpost", "href")).query)["url"][0]
     assert "#p=" in link
-    page.goto(f"http://127.0.0.1:{server.server_port}/moshi/?v=14#" + urlsplit(link).fragment)
+    page.goto(f"http://127.0.0.1:{server.server_port}/moshi/?v=15#" + urlsplit(link).fragment)
     ready()
     assert page.inner_text("#light") == "夜景"
     assert page.inner_text("#planTitle") == "海と空 & 横浜"

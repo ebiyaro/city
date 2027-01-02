@@ -177,7 +177,7 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=14";
+import { createGarden } from "./garden.js?v=15";
 import { example, encode, decode, themes } from "./plans.js?v=14";
 const params = new URLSearchParams(location.search);
 const snapshotParams = new URLSearchParams(location.hash.slice(1));
@@ -808,6 +808,7 @@ function size() {
 size();
 addEventListener("resize", size);
 function preset(i) {
+  if ($("#composition").value === "current") $("#composition").value = "city";
   let [x, y, z, a, b, h] = [
     [0, 0, 0, 0, 0, 4],
     [580, 217, 195, -290, -220, 57],
@@ -869,6 +870,24 @@ document.querySelectorAll("nav button").forEach(
       panel(null);
     }),
 );
+let streetIndex = 0;
+$("#street").onclick = () => {
+  const choices = garden.streetViews;
+  if (!choices.length) return;
+  const { x, z, u, v } = choices[streetIndex++ % choices.length];
+  controls.enableDamping = false;
+  controls.update();
+  cam.position.set(x, 25, z);
+  controls.target.set(x + 90 * u, 6, z + 90 * v);
+  controls.update();
+  controls.enableDamping = true;
+  document
+    .querySelectorAll("nav button")
+    .forEach((b) => b.classList.remove("on"));
+  $("#composition").value = "current";
+  panel(null);
+  dirty = true;
+};
 $("#home").onclick = () => {
   preset(0);
   if (!$("#views").hidden) panel(null);
@@ -928,10 +947,26 @@ function draw() {
 let dirty = true;
 controls.addEventListener("change", () => (dirty = true));
 addEventListener("resize", () => (dirty = true));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let lastLife = 0,
+  lifeTime = 0;
 function frame(t) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
   const moved = controls.update();
+  if (
+    t - lastLife >= 100 &&
+    !moved &&
+    !dirty &&
+    !reduceMotion.matches &&
+    controls.getDistance() < 690 &&
+    !document.querySelector("dialog[open]") &&
+    !document.body.matches(".editing,.painting")
+  ) {
+    lifeTime += Math.min(150, t - lastLife) / 1000;
+    lastLife = t;
+    dirty = garden.tick(lifeTime);
+  }
   if (!moved && !dirty) return;
   dirty = false;
   draw();
@@ -939,9 +974,9 @@ function frame(t) {
 draw();
 $("#loading").remove();
 requestAnimationFrame(frame);
-import { installShare } from "./share.js?v=14";
+import { installShare } from "./share.js?v=15";
 // Project parcel corners onto both camera axes, including depth in the fit.
-function compose(view) {
+function compose(view, compare = false) {
   if (view === "current") return;
   const corners = [];
   const heights = [
@@ -970,7 +1005,7 @@ function compose(view) {
   const dir = (
     view === "bridge"
       ? new V(-0.83, 0.24, 0.53)
-      : new V(0.87, view === "all" ? 0.65 : 0.3, 0.415)
+      : new V(0.87, view === "all" ? 0.65 : compare ? 0.228 : 0.3, 0.415)
   ).normalize();
   cam.position.copy(center).add(dir);
   cam.lookAt(center);
@@ -995,10 +1030,10 @@ function compose(view) {
   return center;
 }
 installShare(
-  (w, h, view) => {
+  (w, h, view, compare) => {
     const pos = cam.position.clone(),
       rotation = cam.quaternion.clone();
-    const old = cam.aspect,
+    const panelHeight = compare ? h / 2 : h,
       ratio = renderer.getPixelRatio();
     const frame = document.createElement("canvas");
     frame.width = w;
@@ -1007,12 +1042,26 @@ installShare(
     try {
       gridVisible.value = false;
       renderer.setPixelRatio(1);
-      renderer.setSize(w, h, false);
-      cam.aspect = w / h;
-      compose(view);
+      renderer.setSize(w, panelHeight, false);
+      cam.aspect = w / panelHeight;
+      compose(view, compare);
       cam.updateProjectionMatrix();
+      const ctx = frame.getContext("2d");
+      if (compare) {
+        try {
+          models.forEach((m) => (m.visible = false));
+          garden.blank(true);
+          renderer.shadowMap.needsUpdate = true;
+          draw();
+          ctx.drawImage(renderer.domElement, 0, 0);
+        } finally {
+          models.forEach((m) => (m.visible = true));
+          garden.blank(false);
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
       draw();
-      frame.getContext("2d").drawImage(renderer.domElement, 0, 0);
+      ctx.drawImage(renderer.domElement, 0, h - panelHeight);
     } finally {
       cam.position.copy(pos);
       cam.quaternion.copy(rotation);
@@ -1356,6 +1405,7 @@ function rebuild() {
   old.forEach(dispose);
   roads();
   garden.rebuild(plan, streetAreas);
+  $("#street").hidden = !garden.streetViews.length;
   refresh();
 }
 // Only lay a street in a shared 16 m gap, never around an isolated lot.
@@ -1491,6 +1541,7 @@ function painted(saved, undo = false) {
   if (saved === null) return;
   if (!undo) history.push("garden");
   garden.rebuild(plan, streetAreas);
+  $("#street").hidden = !garden.streetViews.length;
   refresh();
   syncDraft();
   guide.textContent = saved

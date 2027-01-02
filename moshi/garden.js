@@ -1,3 +1,4 @@
+import { journeys, locate } from "./promenade.js?v=15";
 import {
   joinedPaths,
   arc,
@@ -409,6 +410,8 @@ export function createGarden(site, ground, inside, scene, store, initial) {
     if (halos) halos.visible = value;
     if (lampHeads) lampHeads.material.emissive.set(value ? 0xffc578 : 0);
   }
+  let animate = null,
+    streetViews = [];
   function rebuild(plan, roads) {
     if (greenery) {
       greenery.removeFromParent();
@@ -461,9 +464,10 @@ export function createGarden(site, ground, inside, scene, store, initial) {
       0xcba977,
       0xfcf1cb,
     ]);
-    function space(x, z) {
+    function space(x, z, count = areas.length) {
       let clearance = Infinity;
-      for (const a of areas) {
+      for (let j = 0; j < count; j++) {
+        const a = areas[j];
         const dx = x - a.x,
           dz = z - a.z,
           c = Math.cos(a.angle),
@@ -606,6 +610,118 @@ export function createGarden(site, ground, inside, scene, store, initial) {
         m.material.dispose();
       }
     }
+    // Single instanced mesh for all pedestrians and cars. Do not place them
+    // in buildings, off the quay or on a road crossed by a footpath.
+    const routes = paths();
+    const visitors = journeys([
+      ...routes,
+      ...routes
+        .filter((s) => s.type === "road")
+        .map((s) => ({ ...s, type: "sidewalk" })),
+    ]);
+    streetViews = visitors
+      .map((person) => {
+        const { x, z, angle } = locate(person, 0);
+        const u = Math.cos(angle),
+          v = -Math.sin(angle);
+        if (space(x, z, plan.length) < 4 || !inside(site, x, z)) return null;
+        let score = person.road ? 2 : person.sidewalk ? -2 : 0;
+        for (const p of plan) {
+          const forward = (p.x - x) * u + (p.z - z) * v;
+          if (
+            forward > 25 &&
+            forward < 220 &&
+            Math.abs((p.x - x) * v - (p.z - z) * u) < 95
+          )
+            score++;
+        }
+        return { x, z, u, v, score };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score);
+
+    const people = planting(new T.BoxGeometry(), 96 * 9, false);
+    people.frustumCulled = false;
+    const paletteCoats = [
+      0xf47b48, 0xf6e9db, 0x4ebcbe, 0xffcc43, 0x5362a6, 0xef6081,
+    ];
+    animate = visitors.length
+      ? (time) => {
+          people.count = 0;
+          for (let i = 0; i < visitors.length; i++) {
+            const person = visitors[i],
+              { x, z, angle } = locate(person, time);
+            if (
+              !inside(site, x, z) ||
+              space(x, z, plan.length) < (person.road ? 3 : 1)
+            )
+              continue;
+            const color = paletteCoats[i % paletteCoats.length];
+            const c = Math.cos(angle),
+              s = Math.sin(angle);
+            function part(a, b, y, w, h, d, tint) {
+              put(
+                people,
+                x + c * a + s * b,
+                4 + y,
+                z - s * a + c * b,
+                w,
+                h,
+                d,
+                tint,
+                angle,
+              );
+            }
+            if (person.road) {
+              part(0, 0, 0.63, 4.55, 0.84, 1.92, i % 3 ? 0xf2eee7 : color);
+              part(-0.17, 0, 1.23, 2.78, 0.61, 1.72, 0x27435a);
+              part(-0.17, 0, 1.57, 2.38, 0.13, 1.73, i % 3 ? 0xf2eee7 : color);
+              for (const a of [-1.43, 1.43])
+                part(a, 0, 0.34, 0.64, 0.61, 2.02, 0x1a2531);
+              part(-2.29, 0, 0.72, 0.09, 0.21, 1.65, 0xff4939);
+              for (const side of [-1, 1])
+                part(2.29, 0.65 * side, 0.73, 0.1, 0.25, 0.43, 0xfff6be);
+            } else {
+              if (
+                surface(x, z) === rgb(colors.road) ||
+                (person.sidewalk && surface(x, z) !== 0xede6d7)
+              )
+                continue;
+              const stride = 0.15 * Math.sin(time * 6 + i);
+              for (const side of [-1, 1])
+                part(
+                  stride * side,
+                  0.13 * side,
+                  0.39,
+                  0.21,
+                  0.77,
+                  0.19,
+                  0x24354b,
+                );
+              part(0, 0, 1.08, 0.4, 0.8, 0.56, color);
+              part(0, 0, 1.67, 0.38, 0.39, 0.36, 0xe4b18d);
+              part(
+                -0.04,
+                0,
+                1.85,
+                0.43,
+                0.18,
+                0.4,
+                i % 4 ? 0x49352e : 0xffefce,
+              );
+            }
+          }
+          people.instanceMatrix.needsUpdate = true;
+          if (people.instanceColor) people.instanceColor.needsUpdate = true;
+        }
+      : null;
+    animate?.(0);
+    if (animate) greenery.add(people);
+    else {
+      people.geometry.dispose();
+      people.material.dispose();
+      people.dispose();
+    }
     scene.add(greenery);
   }
   function mask(p) {
@@ -634,6 +750,27 @@ export function createGarden(site, ground, inside, scene, store, initial) {
     replace,
     setEvening,
     setRoads,
+    get streetViews() {
+      return streetViews;
+    },
+    tick(time) {
+      if (!animate) return false;
+      animate(time);
+      return true;
+    },
+    blank(value) {
+      greenery.visible = !value;
+      if (!value) {
+        redraw();
+        return;
+      }
+      ctx.fillStyle = baseLawn;
+      ctx.fillRect(left, top, canvas.width, canvas.height);
+      edge(24, "#c3b79c");
+      edge(22, "#f1e2c5");
+      edge(9, "#d3c7b1");
+      texture.needsUpdate = true;
+    },
     bend,
     finishArc,
     snapshot: () => layers.slice(),

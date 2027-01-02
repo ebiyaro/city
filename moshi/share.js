@@ -19,7 +19,7 @@ export function description(concept, amount, target = service) {
   intent.searchParams.set("url", target);
   return { budget, caption: text + "\n" + target, href: intent.href };
 }
-function drawCard(ctx, base, concept, budget, logo) {
+function drawCard(ctx, base, concept, budget, logo, compare) {
   const { width: w, height: h } = base;
   ctx.drawImage(base, 0, 0);
   const u = Math.min(w / 1080, h / 840);
@@ -47,6 +47,23 @@ function drawCard(ctx, base, concept, budget, logo) {
     ctx.fillText("もし", pad + 31 * u, pad + 56 * u);
     ctx.fillStyle = "#f66731";
     ctx.fillText("マチ", pad + 121 * u, pad + 56 * u);
+  }
+  if (compare) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, h / 2 - 3, w, 6);
+    font(31, 800);
+    for (const [label, y, color] of [
+      ["白紙のふ頭", 36, "#102e46"],
+      ["私の提案", h / 2 + 36, "#c5401c"],
+    ]) {
+      const width = ctx.measureText(label).width + 58;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(w - width - 36, y, width, 62, 31);
+      ctx.fill();
+      ctx.fillStyle = "white";
+      ctx.fillText(label, w - width - 7, y + 43);
+    }
   }
   ctx.fillStyle = "white";
   font(24, 600);
@@ -102,15 +119,24 @@ export function installShare(capture, encode, pose, suggest) {
   function ready(value) {
     native.disabled = download.disabled = !value;
   }
+  const compare = $("#compare");
+  const comparing = () => compare.getAttribute("aria-pressed") === "true";
+  compare.onclick = () => {
+    compare.setAttribute("aria-pressed", String(!comparing()));
+    $("#format").disabled = comparing();
+    render(true);
+  };
   function render(reframe = false) {
     clearTimeout(timer);
     const id = ++seq;
     ready(false);
     if (reframe) {
-      const [w, h] = { portrait: [1080, 1350], wide: [1600, 900], screen }[
-        $("#format").value
-      ];
-      base = capture(w, h, $("#composition").value);
+      const [w, h] = comparing()
+        ? [1080, 1350]
+        : { portrait: [1080, 1350], wide: [1600, 900], screen }[
+            $("#format").value
+          ];
+      base = capture(w, h, $("#composition").value, comparing());
       out.width = w;
       out.height = h;
     }
@@ -140,7 +166,14 @@ export function installShare(capture, encode, pose, suggest) {
     caption = data.caption;
     $("#postText").value = caption;
     link.href = data.href;
-    drawCard(context, base, title, data.budget, $("#logo").checked);
+    drawCard(
+      context,
+      base,
+      title,
+      data.budget,
+      $("#logo").checked,
+      comparing(),
+    );
     status.textContent = "画像を作成中…";
     timer = setTimeout(
       () =>
@@ -171,7 +204,7 @@ export function installShare(capture, encode, pose, suggest) {
     ready(false);
     $("#shoot").disabled = true;
     try {
-      baseURL = service + "?v=14#p=" + (await encode());
+      baseURL = service + "?v=15#p=" + (await encode());
     } catch {
       baseURL = service;
     } finally {
