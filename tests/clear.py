@@ -56,6 +56,38 @@ with sync_playwright() as pw:
     page.reload()
     ready()
     assert state() == original and page.is_disabled("#undo")
+    # Draw in plan view and verify that reset restores both types of path.
+    page.tap("#angles")
+    page.tap("nav button:last-child")
+    page.tap("#landscape")
+
+    def draw(points):
+        page.mouse.move(*points[0])
+        page.mouse.down()
+        for point in points[1:]:
+            page.mouse.move(*point, steps=3)
+        page.mouse.up()
+
+    page.tap('[data-type="road"]')
+    draw([(170, 180), (210, 300)])
+    page.tap('[data-type="walk"]')
+    page.tap("#routes button:nth-child(2)")
+    draw([(210, 190), (160, 220), (160, 250), (170, 320)])
+    paths = state()
+    road, walk = paths[1][-2:]
+    assert road["type"] == "road" and len(road["points"]) == 2
+    assert walk["type"] == "walk" and len(walk["points"]) > 2
+    page.tap("#routes button:nth-child(3)")
+    page.touchscreen.tap(190, 240)
+    assert state()[1][-1]["type"] == "remove"
+    page.tap("#undo")
+    assert state() == paths
+    page.tap("#build")
+    page.tap("#clearAll")
+    page.tap("#erase")
+    assert state() == [[], []]
+    page.tap("#undo")
+    assert state() == paths
     assert not errors, errors
     browser.close()
 server.shutdown()

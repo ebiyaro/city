@@ -3,6 +3,9 @@
 import * as T from "./lib.js?v=3";
 import { axis, dims } from "./layout.js";
 const colors = {
+  road: "#526278",
+  walk: "#edcf98",
+  remove: "#000000",
   grass: "#96bf67",
   wood: "#84ad54",
   flower: "#adbf68",
@@ -99,10 +102,56 @@ export function createGarden(site, ground, inside, scene) {
       }
     }
   }
+  function route(s) {
+    return s.type === "road" || s.type === "walk";
+  }
+  function routePath(points) {
+    const path = new Path2D();
+    path.moveTo(...points[0]);
+    for (let i = 1; i < points.length - 1; i++) {
+      const a = points[i],
+        b = points[i + 1];
+      path.quadraticCurveTo(...a, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    }
+    path.lineTo(...points.at(-1));
+    return path;
+  }
+  function drawRoute(s) {
+    const path = routePath(s.points);
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = "round";
+    function line(width, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke(path);
+    }
+    if (s.type === "road") {
+      line(16, "#ede6d7");
+      line(11, colors.road);
+      ctx.setLineDash([5, 7]);
+      line(1, "#fcf1cb");
+    } else {
+      line(8, "#b49267");
+      line(6, colors.walk);
+    }
+    ctx.restore();
+  }
+  function visibleRoutes() {
+    const removed = new Set(
+      layers.filter((s) => s.type === "remove").map((s) => s.index),
+    );
+    return layers
+      .map((s, index) => ({ s, index }))
+      .filter(({ s, index }) => route(s) && !removed.has(index));
+  }
   function redraw() {
     ctx.fillStyle = baseLawn;
     ctx.fillRect(left, top, canvas.width, canvas.height);
-    for (const stroke of layers) apply(stroke);
+    for (const stroke of layers)
+      if (!route(stroke) && stroke.type !== "remove") apply(stroke);
+    const paths = visibleRoutes();
+    for (const kind of ["walk", "road"])
+      for (const { s } of paths) if (s.type === kind) drawRoute(s);
     // Preserve a continuous waterfront walk, including after a flood fill.
     edge(24, "#c3b79c");
     edge(22, "#f1e2c5");
@@ -122,13 +171,45 @@ export function createGarden(site, ground, inside, scene) {
       return false;
     }
   }
-  function begin(type, radius) {
+  let backdrop;
+  function begin(type, radius, mode) {
     current = { type, radius, points: [] };
+    if (route(current)) {
+      current.mode = mode;
+      if (mode === 2) current.type = "remove";
+      else {
+        if (!backdrop) {
+          backdrop = document.createElement("canvas");
+          backdrop.width = canvas.width;
+          backdrop.height = canvas.height;
+        }
+        backdrop.getContext("2d").drawImage(canvas, 0, 0);
+      }
+    }
   }
   function paint(p) {
     if (!current) return false;
     const pts = current.points,
       last = pts.at(-1);
+    if (current.type === "remove") {
+      if (p && !pts.length) pts.push([p.x, p.z]);
+      return false;
+    }
+    if (route(current)) {
+      if (!p || !inside(site, p.x, p.z)) return false;
+      const next = [Math.round(p.x), Math.round(p.z)];
+      if (
+        last &&
+        Math.hypot(last[0] - p.x, last[1] - p.z) < (current.mode ? 10 : 2)
+      )
+        return false;
+      if (!current.mode && pts.length > 1) pts.pop();
+      pts.push(next);
+      ctx.drawImage(backdrop, left, top);
+      texture.needsUpdate = true;
+      if (pts.length > 1) drawRoute(current);
+      return true;
+    }
     if (!p || !inside(site, p.x, p.z)) {
       if (last) pts.push(null);
       return false;
@@ -144,6 +225,24 @@ export function createGarden(site, ground, inside, scene) {
     current = null;
     if (!s || !s.points.length) return null;
     if (cancel) {
+      redraw();
+      return null;
+    }
+    if (s.type === "remove") {
+      const [x, z] = s.points[0];
+      ctx.save();
+      ctx.lineWidth = 26;
+      ctx.lineCap = "round";
+      const found = visibleRoutes()
+        .reverse()
+        .find(({ s }) =>
+          ctx.isPointInStroke(routePath(s.points), x - left, z - top),
+        );
+      ctx.restore();
+      if (!found) return null;
+      s.index = found.index;
+    }
+    if (route(s) && s.points.length < 2) {
       redraw();
       return null;
     }
@@ -250,9 +349,38 @@ export function createGarden(site, ground, inside, scene) {
       false,
     );
     const palette = [0x3d844f, 0x549343, 0x84af4d, 0x2b7551, 0x649e45];
+    // Leave room for tree crowns beside the paths, not just their trunks.
+    const offsets = visibleRoutes().length
+      ? [
+          5,
+          -5,
+          5 * canvas.width,
+          -5 * canvas.width,
+          4 * canvas.width + 4,
+          4 * canvas.width - 4,
+          -4 * canvas.width + 4,
+          -4 * canvas.width - 4,
+        ]
+      : [];
+    const pathColors = new Set([
+      rgb(colors.road),
+      rgb(colors.walk),
+      0xede6d7,
+      0xb49267,
+      0xfcf1cb,
+    ]);
     for (const { x, z, border, r, scale, phase } of samples) {
       const i = 4 * (Math.floor(x - left) + canvas.width * Math.floor(z - top));
       const value = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
+      if (
+        offsets.some((delta) => {
+          const j = i + 4 * delta;
+          return pathColors.has(
+            (pixels[j] << 16) | (pixels[j + 1] << 8) | pixels[j + 2],
+          );
+        })
+      )
+        continue;
       if (value !== wood && value !== flower && value !== autoGrass) continue;
       let clearance = Infinity;
       for (const a of areas) {

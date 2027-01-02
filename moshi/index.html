@@ -280,7 +280,7 @@
       }
     }
     nav {
-      grid-template-columns: 0.65fr 1.3fr 1.3fr;
+      grid-template-columns: 1fr 1fr;
     }
     .choices {
       grid-template-columns: repeat(5, 1fr);
@@ -667,6 +667,40 @@
       color: white;
       padding-left: 12px;
     }
+
+    .paints button {
+      flex-direction: column;
+      min-width: 0;
+      padding: 0;
+      gap: 3px;
+      height: 50px;
+    }
+    #routes:not([hidden]) {
+      display: flex;
+      gap: 5px;
+      padding-top: 6px;
+    }
+    #routes button {
+      flex: 1;
+      box-shadow: none;
+      border-radius: 14px;
+      font-size: 13px;
+    }
+    #routes button[aria-pressed="true"] {
+      background: #20674f;
+      color: white;
+    }
+    #tools[hidden] {
+      display: none;
+    }
+    #dock #landscape {
+      font-size: 12px;
+    }
+    @media (min-height: 491px) {
+      body.painting aside {
+        bottom: calc(280px + env(safe-area-inset-bottom));
+      }
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -693,6 +727,14 @@
         <button data-type="wood" style="--paint: #387847">森</button>
         <button data-type="flower" style="--paint: #ec8298">花畑</button>
         <button data-type="paving" style="--paint: #c1bbaa">舗装</button>
+        <button data-type="road" style="--paint: #526278">道路</button>
+        <button data-type="walk" style="--paint: #d9b880">遊歩道</button>
+      </div>
+      <div id="routes" hidden>
+        <button aria-pressed="true">直線</button
+        ><button aria-pressed="false">曲線</button
+        ><button aria-pressed="false">道を消す</button
+        ><button aria-pressed="false">移動</button>
       </div>
       <div id="tools">
         <button id="pan" aria-pressed="false">移動</button>
@@ -711,7 +753,7 @@
     <section id="views" hidden>
       <nav>
         <button>全景</button><button>みなとみらい</button
-        ><button>ベイブリッジ</button>
+        ><button>ベイブリッジ</button><button>真上</button>
       </nav>
     </section>
     <section id="catalog" hidden>
@@ -739,7 +781,7 @@
       <button id="landscape">
         <svg viewBox="0 0 24 24">
           <path d="M5 17C-1 5 13 6 21 2c0 13-4 19-14 16M3 22l12-12" /></svg
-        >緑地
+        >緑地・道
       </button>
       <button id="angles">
         <svg viewBox="0 0 24 24">
@@ -817,9 +859,15 @@
       <p>置いた施設をタップすると移動・複製・撤去ができます。</p>
     </details>
     <details>
+      <summary>道路・遊歩道を引く</summary>
+      <p>
+        「視点」で「真上」を選び、「緑地・道」で道路か遊歩道を選びます。直線は始点から終点までドラッグ。曲線は指でなぞります。「道を消す」で自分で引いた道をタップすると、ひと筆ずつ消せます。
+      </p>
+    </details>
+    <details>
       <summary>緑地を塗る</summary>
       <p>
-        「緑地」でブラシを選び、指でなぞります。「移動」に切り替えると地図を動かせます。建物や道路を撤去すると下の緑地が戻ります。
+        「緑地・道」でブラシを選び、指でなぞります。「移動」に切り替えると地図を動かせます。建物や道路を撤去すると下の緑地が戻ります。
       </p>
     </details>
     <details>
@@ -891,7 +939,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=7").catch((e) => {
+    import("./view.js?v=8").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

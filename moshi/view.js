@@ -177,7 +177,7 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=7";
+import { createGarden } from "./garden.js?v=8";
 const garden = createGarden(site, ground, inside, scene);
 const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
@@ -707,7 +707,27 @@ function preset(i) {
     [765 * dist, 1160 * dist, 550 * dist, -68, -144, 5],
     [580, 217, 195, -290, -220, 57],
     [-830, 200, 290, 0, -241, 94],
+    [0, 0, 0, -106, -204, 5],
   ][i];
+  if (i === 3) {
+    // Leave space for the tools below the site in a portrait web view.
+    const vertical = cam.aspect < 1;
+    const inset = vertical ? Math.min(190, innerHeight * 0.31) : 0;
+    const metresPerPixel = Math.max(
+      (vertical ? 860 : 1340) / innerWidth,
+      (vertical ? 1320 : 830) / Math.max(235, innerHeight - inset - 150),
+    );
+    y =
+      h + (metresPerPixel * innerHeight) / (2 * Math.tan((cam.fov * pi) / 360));
+    // A tiny offset keeps OrbitControls' bearing stable at the pole.
+    if (vertical) {
+      x = 0.002;
+      a += (inset * metresPerPixel) / 2;
+    } else z = 0.002;
+  }
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
   controls.target.set(a, h, b);
   cam.position.set(a + x, y, b + z);
   controls.update();
@@ -1091,6 +1111,24 @@ $("#pan").onclick = () => navigation(!navigating);
 $("#radius").oninput = (e) => {
   guide.textContent = "ブラシの直径　" + +e.target.value * 2 + " m";
 };
+let routeMode = 0;
+const isRoute = () => brush === "road" || brush === "walk";
+function roadHint() {
+  if (routeMode === 3) return "地図を移動中 ・ 直線か曲線で再開";
+  return routeMode === 2
+    ? "消したい道をタップ"
+    : (brush === "road" ? "道路 16 m" : "遊歩道 8 m") +
+        (routeMode ? " ・ 指でなぞる" : " ・ 始点から終点までドラッグ");
+}
+document.querySelectorAll("#routes button").forEach(
+  (btn, i, list) =>
+    (btn.onclick = () => {
+      routeMode = i;
+      navigation(i === 3);
+      list.forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+      guide.textContent = roadHint();
+    }),
+);
 function selectBrush(b) {
   if (navigating) navigation(false);
   brush = b.dataset.type;
@@ -1098,7 +1136,10 @@ function selectBrush(b) {
     item.classList.toggle("active", b === item);
     item.setAttribute("aria-pressed", b === item);
   }
-  guide.textContent = b.textContent + "を指で塗る ・ 二本指で拡大";
+  $("#tools").hidden = isRoute();
+  $("#routes").hidden = !isRoute();
+  if (isRoute()) $("#routes button").click();
+  else guide.textContent = b.textContent + "を指で塗る ・ 二本指で拡大";
 }
 document
   .querySelectorAll(".paints button")
@@ -1110,7 +1151,9 @@ function painted(saved, undo = false) {
   garden.rebuild(plan, streetAreas);
   refresh();
   guide.textContent = saved
-    ? "矢印でひとつ前の状態に戻せます"
+    ? isRoute()
+      ? roadHint()
+      : "矢印でひとつ前の状態に戻せます"
     : "端末の空き容量が足りず保存できません";
 }
 $("#fill").onclick = () => painted(garden.fill(brush));
@@ -1125,14 +1168,21 @@ function paintEnd(cancel = false) {
   painting = null;
   const result = garden.end(cancel);
   if (result === null && !cancel)
-    guide.textContent = "山下ふ頭の内側をなぞってください";
+    guide.textContent = isRoute()
+      ? routeMode === 2
+        ? "自分で引いた道をタップ"
+        : "敷地内で道をもう少し長く引いてください"
+      : "山下ふ頭の内側をなぞってください";
   painted(result);
   dirty = true;
 }
 function panel(id) {
   paintEnd(true);
   const paint = id === "garden";
-  if (paint) navigation(false);
+  if (paint) {
+    navigation(false);
+    if (isRoute()) $("#routes button").click();
+  }
   controls.touches.ONE = paint ? -1 : 1;
   controls.mouseButtons.LEFT = paint ? -1 : 0;
   document.body.classList.toggle("painting", paint);
@@ -1323,7 +1373,7 @@ const resetDialog = $("#resetDialog");
 $("#clearAll").onclick = () => {
   const items = [];
   if (plan.length) items.push("施設" + plan.length + "件と自動生成された道路");
-  if (garden.count) items.push("塗った緑地・舗装");
+  if (garden.count) items.push("緑地・舗装・手描きの道");
   $("#resetScope").textContent =
     items.join("、") + "を消して、初期の芝生に戻します。";
   resetDialog.showModal();
@@ -1476,9 +1526,9 @@ canvas.addEventListener(
     const spread = Math.abs(now.span - prev.span);
     if (!pair.mode) {
       pair.moved.add(e.pointerId);
-      if (pair.moved.size < 2 && spread < 24 && Math.hypot(dx, dy) < 16) return;
+      if (pair.moved.size < 2 && spread < 42) return;
       if (Math.max(spread, Math.hypot(dx, dy)) < 8) return;
-      pair.mode = spread >= Math.hypot(dx, dy) ? "zoom" : "orbit";
+      pair.mode = spread > 1.4 * Math.hypot(dx, dy) ? "zoom" : "orbit";
     }
     if (pair.mode === "zoom")
       zoomAt((pair.anchor ??= prev), prev.span / now.span);
@@ -1487,8 +1537,12 @@ canvas.addEventListener(
       const r = offset.length(),
         theta = Math.atan2(offset.x, offset.z) - dx * 0.006;
       const phi = Math.max(
-        0.01,
-        Math.min(controls.maxPolarAngle, Math.acos(offset.y / r) - dy * 0.005),
+        0.000002,
+        Math.min(
+          controls.maxPolarAngle,
+          Math.acos(Math.min(1, offset.y / r)) -
+            (dy * 1.95) / Math.min(innerHeight, 760),
+        ),
       );
       cam.position.setFromSphericalCoords(r, phi, theta).add(controls.target);
       controls.update();
@@ -1516,6 +1570,9 @@ for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
     },
     true,
   );
+// Suppress the host web view's gesture recognizer on the map only.
+for (const name of ["gesturestart", "gesturechange", "gestureend"])
+  canvas.addEventListener(name, (e) => e.preventDefault(), { passive: false });
 const pointers = new Set();
 let tap, drag;
 canvas.addEventListener(
@@ -1534,7 +1591,7 @@ canvas.addEventListener(
       }
       if (!navigating && e.button === 0) {
         painting = e.pointerId;
-        garden.begin(brush, +$("#radius").value);
+        garden.begin(brush, +$("#radius").value, routeMode);
         canvas.setPointerCapture(e.pointerId);
         if (garden.paint(point(e))) dirty = true;
       }
@@ -1573,6 +1630,8 @@ for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
     (e) => {
       pointers.delete(e.pointerId);
       if (e.pointerId === painting) {
+        if (event === "pointerup" && isRoute() && routeMode !== 2)
+          garden.paint(point(e));
         paintEnd(event !== "pointerup");
         return;
       }
