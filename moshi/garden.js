@@ -8,7 +8,7 @@ import {
 // The painted surface stays independent of the building plan. Coordinates are
 // in metres, projected onto a single canvas over the pier's bounding box.
 import * as T from "./lib.js?v=3";
-import { axis, dims } from "./layout.js?v=11";
+import { axis, dims } from "./layout.js?v=12";
 const colors = {
   road: "#526278",
   walk: "#edcf98",

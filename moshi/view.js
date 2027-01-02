@@ -177,7 +177,7 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=11";
+import { createGarden } from "./garden.js?v=12";
 const garden = createGarden(site, ground, inside, scene);
 const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
@@ -531,32 +531,53 @@ for (let i = 0; i < 10; i++)
     rand() * 5,
     0xffffff,
   );
-for (let s of [-1, 1]) {
-  let x = 1280 + s * 230,
-    z = -965 + s * 100;
-  for (let k of [-1, 1]) box(x, z + 18 * k, 0, 12, 10, 176, 0xfafcff);
-  for (let y of [56, 144, 167]) box(x, z - 1, y, 12, 48, 9, 0xf8fbff);
-  for (let i = -9; i <= 9; i++)
-    if (i) {
-      let dx = i * 23,
-        dz = i * 10,
-        h = 103 - Math.abs(i) * 4;
-      box(
-        x + dx / 2,
-        z + dz / 2,
-        59 + h / 2 - 0.7,
-        Math.hypot(dx, dz, h),
-        1.4,
-        1.4,
-        0xffffff,
-        -0.41,
-        Math.atan2(-h, i * 25),
-      );
-    }
+// Simplified Honmoku–Daikoku alignment between the two shoreline polygons.
+// A common local axis keeps the deck, cables and night markers together.
+const bridgeBearing = Math.atan2(2835, 700);
+function bridgePoint(u, v = 0) {
+  const [x, z] = rotate(u, v, -bridgeBearing);
+  return [1300 + x, -1125 + z];
 }
-line(360, -1365, 2430, -465, 53, 35, 9, 0xf3f8ff);
-for (let i of [-8, -7, -6, -5, 5, 6, 7, 8, 9, 10, 11])
-  box(1280 + i * 100, -965 + i * 43.48, 0, 10, 22, 54, 0xccd9da);
+for (const u of [-230, 230]) {
+  for (const v of [-18, 18]) {
+    box(...bridgePoint(u, v), 0, 12, 10, 176, 0xfafcff, bridgeBearing);
+    for (let i = -9; i <= 9; i++)
+      if (i) {
+        const dx = i * 23,
+          h = 103 - Math.abs(i) * 4;
+        box(
+          ...bridgePoint(u + dx / 2, v),
+          59 + h / 2 - 0.7,
+          Math.hypot(dx, h),
+          1.4,
+          1.4,
+          0xffffff,
+          bridgeBearing,
+          Math.atan2(-h, dx),
+        );
+      }
+  }
+  for (const y of [56, 144, 167])
+    box(...bridgePoint(u), y, 12, 48, 9, 0xf8fbff, bridgeBearing);
+}
+const deck = (u) =>
+  53 * (1 - Math.max(0, u - 500, -u - 500) / (u > 0 ? 1600 : 400));
+for (let u = -900; u < 2100; u += 100) {
+  const y = deck(u),
+    dy = deck(u + 100) - y;
+  box(
+    ...bridgePoint(u + 50),
+    y + dy / 2,
+    101,
+    35,
+    9,
+    0xf3f8ff,
+    bridgeBearing,
+    Math.atan2(dy, 100),
+  );
+  if (Math.abs(u) >= 500 && y > 0)
+    box(...bridgePoint(u), 0, 10, 22, y + 1, 0xccd9da, bridgeBearing);
+}
 function batch(g, list) {
   const o = new T.InstancedMesh(g, mat(0xffffff), list.length);
   list.forEach(([m, c], i) => {
@@ -614,22 +635,32 @@ for (let i = 0; i < site.length; i++) {
       bulbs,
     );
 }
-for (let j = -40; j <= 40; j++)
-  box(1280 + j * 23, -965 + j * 10, 62, 4, 5, 2, 0x9beaff, 0, 0, bulbs);
-for (const side of [-1, 1])
-  for (let y = 64; y < 176; y += 6)
-    box(
-      1280 + side * 230,
-      -965 + side * 100 - 18,
-      y,
-      13,
-      11,
-      2,
-      0xe4faff,
-      0,
-      0,
-      bulbs,
-    );
+for (let u = -880; u < 2100; u += 28)
+  box(
+    ...bridgePoint(u),
+    deck(u) + 9,
+    4,
+    5,
+    2,
+    0x9beaff,
+    bridgeBearing,
+    0,
+    bulbs,
+  );
+for (const u of [-230, 230])
+  for (const v of [-18, 18])
+    for (let y = 64; y < 176; y += 6)
+      box(
+        ...bridgePoint(u, v),
+        y,
+        13,
+        11,
+        2,
+        0xe4faff,
+        bridgeBearing,
+        0,
+        bulbs,
+      );
 for (let i = 0; i < 48; i++) {
   const a = (i * pi) / 24;
   box(
@@ -714,13 +745,33 @@ function size() {
 size();
 addEventListener("resize", size);
 function preset(i) {
-  const dist = Math.max(1.16, 0.73 / cam.aspect);
   let [x, y, z, a, b, h] = [
-    [765 * dist, 1160 * dist, 550 * dist, -68, -144, 5],
+    [0, 0, 0, 0, 0, 4],
     [580, 217, 195, -290, -220, 57],
     [-830, 200, 290, 0, -241, 94],
     [0, 0, 0, -106, -204, 5],
   ][i];
+  if (i === 0) {
+    // In pier coordinates u is parallel to the quay, +v faces the mainland.
+    // Equal horizontal and vertical camera offsets give a 45 degree depression.
+    const u = -212,
+      v =
+        cam.aspect < 0.8
+          ? Math.min(425, 160 + Math.max(0, 800 - innerHeight) * 1.85)
+          : 55;
+    const f = Math.tan((cam.fov * pi) / 360);
+    const distance = Math.max(
+      ...site.map(([sx, sz]) => {
+        const [du, dv] = rotate(sx, sz, -axis);
+        const side = Math.abs(du - u) / (Math.SQRT2 * f * cam.aspect * 0.89);
+        const vertical = Math.abs(dv - v) / (2 * f * (dv > v ? 0.54 : 0.77));
+        return Math.max(side, vertical) + (dv - v) / 2;
+      }),
+    );
+    [a, b] = rotate(u, v, axis);
+    [x, z] = rotate(0, distance, axis);
+    y = h + distance;
+  }
   if (i === 3) {
     // Leave space for the tools below the site in a portrait web view.
     const vertical = cam.aspect < 1;
@@ -755,7 +806,10 @@ document.querySelectorAll("nav button").forEach(
       panel(null);
     }),
 );
-$("#home").onclick = () => preset(0);
+$("#home").onclick = () => {
+  preset(0);
+  if (!$("#views").hidden) panel(null);
+};
 $("#about").onclick = () => $("#info").showModal();
 function setMapHeading(angle) {
   controls.enableDamping = false;
@@ -855,9 +909,10 @@ import {
   issue,
   local,
   sizes,
-} from "./layout.js?v=11";
+} from "./layout.js?v=12";
 const storageKey = "moshimachi.yamashita.1";
 import { landmark } from "./landmarks.js?v=11";
+import { sculpt } from "./architecture.js?v=12";
 const labels = [
   "ホテル",
   "公園",
@@ -874,6 +929,11 @@ const labels = [
   "アリーナ",
   "学校",
   "温室",
+  "帆のホテル",
+  "音楽堂",
+  "旋回タワー",
+  "段丘テラス",
+  "星空ドーム",
 ];
 const history = [],
   models = [];
@@ -1070,6 +1130,7 @@ function parcel(k) {
     solid,
     batch(new T.IcosahedronGeometry(0.55, 0), leaves.splice(leafStart)),
   );
+  if (k >= 15) sculpt(group, k, dusk);
   if (lights.length) {
     const windows = batch(new T.BoxGeometry(), lights);
     windows.material.dispose();
@@ -1332,6 +1393,7 @@ const categories = document.querySelectorAll("#categories button");
 categories.forEach((button, j) => (button.onclick = () => choose(j * 5)));
 function choose(i) {
   const category = Math.floor(i / 5);
+  thumbnails(category);
   categories.forEach((button, j) =>
     button.setAttribute("aria-pressed", j === category),
   );
@@ -1344,34 +1406,47 @@ function choose(i) {
     .forEach((b, j) => b.classList.toggle("on", j === i));
   $("#hint").textContent = labels[i] + "を置く場所をタップ";
 }
-function thumbnails() {
+// Generate only the five visible previews. Reuse them across tab switches.
+const previewButtons = labels.map((name, k) => {
+  const button = document.createElement("button");
+  button.onclick = () => choose(k);
+  $(".choices").append(button);
+  return button;
+});
+const previewLights = [sun.clone(), hemi.clone()];
+function thumbnails(category) {
+  if (previewButtons[category * 5].firstChild) return;
   const preview = new T.Scene(),
     camera = new T.PerspectiveCamera(37, 1, 1, 1000);
-  preview.add(sun.clone(), hemi.clone());
+  preview.add(...previewLights);
   renderer.setPixelRatio(1);
   renderer.setSize(144, 144, false);
   labels.forEach((name, k) => {
+    if (Math.floor(k / 5) !== category) return;
     const obj = parcel(k);
+    obj.traverse((m) => {
+      if (m.name === "lights") m.visible = false;
+    });
     preview.add(obj);
-    const h = [82, 12, 22, 130, 26, 88, 27, 24, 15, 148, 48, 106, 33, 16, 20][
-        k
-      ],
+    const h = [
+        82, 12, 22, 130, 26, 88, 27, 24, 15, 148, 48, 106, 33, 16, 20, 105, 44,
+        145, 42, 40,
+      ][k],
       r = Math.max(sizes[k][0] * 1.85, h * 1.87);
     camera.position.set(r * 0.48, h * 0.46 + r * 0.59, r * 0.78);
     camera.lookAt(0, h * 0.46, 0);
     renderer.render(preview, camera);
-    const button = document.createElement("button");
+    const button = previewButtons[k];
     button.innerHTML =
       '<img alt="" src="' +
       renderer.domElement.toDataURL() +
       '"><span>' +
       name +
       "</span>";
-    button.onclick = () => choose(k);
-    $(".choices").append(button);
     dispose(obj);
   });
   size();
+  dirty = true;
 }
 // Only recover the latest clear on reload, never overwrite a newer design.
 const recoveryKey = storageKey + ".lastClear";
@@ -1387,7 +1462,6 @@ try {
 } catch {
   /* In-memory undo works even if browser storage is unavailable. */
 }
-thumbnails();
 choose(0);
 rebuild();
 const canvas = renderer.domElement,

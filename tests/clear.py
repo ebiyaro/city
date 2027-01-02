@@ -35,6 +35,17 @@ with sync_playwright() as pw:
 
     ready()
     original = state()
+    assert page.locator(".choices img").count() == 5
+    page.tap("#build")
+    page.get_by_role("button", name="シンボル", exact=True).tap()
+    assert page.locator(".choices button:visible").count() == 5
+    page.get_by_role("button", name="音楽堂", exact=True).tap()
+    page.touchscreen.tap(180, 280)
+    page.tap("#home")
+    assert page.is_visible("#editor")
+    page.tap("#cancel")
+    assert state() == original
+    page.tap("#build")
     page.tap("#build")
     assert page.locator("#home").bounding_box()["y"] + 44 <= page.locator("#catalog").bounding_box()["y"]
     page.tap("#clearAll")

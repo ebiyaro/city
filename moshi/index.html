@@ -850,12 +850,126 @@
         bottom: calc(280px + env(safe-area-inset-bottom));
       }
     }
+
+    header,
+    #home,
+    #north {
+      background: #fffffff5;
+      border: 1px solid #ffffff9c;
+      box-shadow: 0 3px 16px #062f4621;
+      border-radius: 22px;
+      height: 44px;
+    }
+    header {
+      padding: 0 0 0 13px;
+      gap: 8px;
+      left: 12px;
+      right: auto;
+    }
+    header div {
+      padding-left: 8px;
+      font-size: 11px;
+    }
+    #about {
+      position: static;
+      font-size: 15px;
+      padding: 0;
+      min-width: 40px;
+      color: #456276;
+      background: transparent;
+    }
+    #north {
+      right: 12px;
+    }
+    #home {
+      position: fixed;
+      right: 64px;
+      top: calc(12px + env(safe-area-inset-top));
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      padding: 0 13px;
+      z-index: 2;
+    }
+    #home svg {
+      width: 17px;
+      height: 17px;
+    }
+    @media (max-width: 355px) {
+      header div {
+        display: none;
+      }
+    }
+    #dock {
+      border-radius: 23px;
+      padding: 5px;
+      background: #102f46f5;
+    }
+    #dock button,
+    #dock #build {
+      background: transparent;
+      color: white;
+      font-size: 12px;
+      border-radius: 18px;
+      gap: 2px;
+    }
+    #dock #build:not(.on) svg {
+      stroke: #ff9663;
+      stroke-width: 2.6;
+    }
+    #dock button.on,
+    #dock #build.on,
+    #dock #landscape.on {
+      background: #ff7747;
+      color: #122d42;
+    }
+    #categories {
+      background: #e6eef2;
+    }
+    #categories button {
+      height: 40px;
+    }
+    .choices button {
+      background: white;
+      border: 1px solid #dbe7eb;
+    }
+    .choices .on {
+      background: #e5f5f3;
+      outline: 2px solid #108778;
+      color: #11483d;
+    }
+    #undo:disabled {
+      display: none;
+    }
+    #undo {
+      background: #fffffff5;
+    }
+    #hint {
+      text-align: left;
+      padding-left: 9px;
+    }
+    #clearAll {
+      font-size: 12px;
+    }
+    #clearAll:disabled {
+      visibility: hidden;
+    }
+    #mapOptions button,
+    #routes button,
+    .actions button {
+      font-weight: 650;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
     <div>山下ふ頭</div>
+    <button id="about" aria-label="使い方">?</button>
   </header>
-  <button id="about" aria-label="使い方">?</button>
+  <button id="home" aria-label="標準視点に戻る">
+    <svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10h-6v-6H9v6H3Z" /></svg
+    >標準
+  </button>
   <button id="north" aria-label="北を上にする" title="北を上にする">
     <svg id="needle" viewBox="0 0 36 36">
       <text
@@ -876,12 +990,6 @@
     <button id="undo" aria-label="ひとつ戻す">
       <svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h10q7 0 7 9" /></svg>
       <span></span>
-    </button>
-    <button id="home" aria-label="全景に戻る">
-      <svg viewBox="0 0 24 24">
-        <path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
     </button>
   </aside>
   <footer>
@@ -928,11 +1036,11 @@
     </section>
     <section id="views" hidden>
       <nav>
-        <button>全景</button><button>みなとみらい</button
+        <button>標準 45°</button><button>みなとみらい</button
         ><button>ベイブリッジ</button><button>真上</button>
       </nav>
       <div id="mapOptions">
-        <button id="shoreAxis">岸壁を水平に</button>
+        <button id="shoreAxis">岸壁にそろえる</button>
         <button id="grid" aria-pressed="false">
           グリッド <span>OFF</span>
         </button>
@@ -944,8 +1052,8 @@
         <button id="clearAll" disabled>一斉クリア</button>
       </div>
       <div id="categories" role="group" aria-label="施設の種類">
-        <button>基本</button><button>観光・文化</button
-        ><button>暮らし・娯楽</button>
+        <button>基本</button><button>観光</button><button>生活・IR</button
+        ><button>シンボル</button>
       </div>
       <div class="choices"></div>
       <div id="editor">
@@ -1032,8 +1140,12 @@
     </div>
     <h3>地図を動かす</h3>
     <dl>
+      <dt>標準</dt>
+      <dd>右上の家のマークで、陸側から海を見下ろす45°の視点に戻ります。</dd>
       <dt>方位</dt>
-      <dd>方位磁針で北を上に。「視点」から岸壁を水平に戻せます。</dd>
+      <dd>
+        方位磁針で北を上に。「視点」の「岸壁にそろえる」は、今の傾きを保ちます。
+      </dd>
       <dt>グリッド</dt>
       <dd>「視点」で表示。細線は20m、白線は100m。撮影時は自動で消えます。</dd>
       <dt>移動</dt>
@@ -1135,7 +1247,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=11").catch((e) => {
+    import("./view.js?v=12").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);
