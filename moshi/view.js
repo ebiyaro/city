@@ -177,11 +177,13 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=10";
+import { createGarden } from "./garden.js?v=11";
 const garden = createGarden(site, ground, inside, scene);
 const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
+const gridVisible = { value: false };
 ground.material.onBeforeCompile = (shader) => {
+  shader.uniforms.showGrid = gridVisible;
   shader.vertexShader =
     "varying vec2 worldXY;\n" +
     shader.vertexShader.replace(
@@ -189,13 +191,13 @@ ground.material.onBeforeCompile = (shader) => {
       "#include <begin_vertex>\n worldXY=position.xy;",
     );
   shader.fragmentShader =
-    "varying vec2 worldXY;\n" +
+    "uniform bool showGrid; varying vec2 worldXY;\n" +
     shader.fragmentShader.replace(
       "#include <color_fragment>",
       `#include <color_fragment>
  vec2 xy=worldXY;
  float lawn=smoothstep(.04,.15,diffuseColor.g-diffuseColor.r);
- vec2 along=mat2(.825,-.565,.565,.825)*vec2(xy.x,-xy.y);
+ vec2 along=mat2(${Math.cos(axis)},-${Math.sin(axis)},${Math.sin(axis)},${Math.cos(axis)})*vec2(xy.x,-xy.y);
  float footprint=length(fwidth(xy));
  float closeUp=1.-smoothstep(.6,3.,footprint);
  float variation=sin(xy.x*.21+sin(xy.y*.2))*cos(xy.y*.36)+.45*sin(xy.x*.57+xy.y*.29);
@@ -210,6 +212,15 @@ ground.material.onBeforeCompile = (shader) => {
 
  float grain=fract(sin(dot(floor(xy*.8),vec2(7.32,28.13)))*465.6);
  diffuseColor.rgb*=.94+.105*grain+.026*sin(xy.x*.06)*sin(xy.y*.058)+.022*sin(xy.x*.016+xy.y*.017);
+ if(showGrid){
+   vec2 pixel=max(fwidth(along),vec2(.01));
+   vec2 fine=abs(fract(along/20.+.5)-.5)*20./pixel;
+   vec2 major=abs(fract(along/100.+.5)-.5)*100./pixel;
+   float minorLine=(1.-smoothstep(.2,.85,min(fine.x,fine.y)))*(1.-smoothstep(4.,10.,footprint));
+   float majorLine=1.-smoothstep(.4,1.25,min(major.x,major.y));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.015,.105,.14),minorLine*.48);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,1.,.98),majorLine*.75);
+ }
  `,
     );
 };
@@ -746,7 +757,53 @@ document.querySelectorAll("nav button").forEach(
 );
 $("#home").onclick = () => preset(0);
 $("#about").onclick = () => $("#info").showModal();
+function setMapHeading(angle) {
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
+  const offset = cam.position.clone().sub(controls.target);
+  const r = Math.hypot(offset.x, offset.z);
+  offset.x = r * Math.sin(angle);
+  offset.z = r * Math.cos(angle);
+  // In an overhead overview, refit the whole pier after changing its bearing.
+  // At street scale keep the current point and zoom instead.
+  if (r < offset.y * 0.001 && offset.y > 1200) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    const u = site.map(([x, z]) => x * c - z * s),
+      v = site.map(([x, z]) => x * s + z * c);
+    const span = (a) => Math.max(...a) - Math.min(...a);
+    const mid = (a) => (Math.max(...a) + Math.min(...a)) / 2;
+    const margin = Math.min(190, innerHeight * 0.3);
+    const mpp = Math.max(
+      span(u) / (innerWidth - 42),
+      span(v) / Math.max(230, innerHeight - margin - 140),
+    );
+    const down = mid(v) + (margin * mpp) / 2;
+    controls.target.set(mid(u) * c + down * s, 5, down * c - mid(u) * s);
+    offset.y = (mpp * innerHeight) / (2 * Math.tan((cam.fov * pi) / 360));
+  }
+  cam.position.copy(controls.target).add(offset);
+  controls.update();
+  document
+    .querySelectorAll("nav button")
+    .forEach((b) => b.classList.remove("on"));
+  dirty = true;
+}
+$("#north").onclick = () => setMapHeading(0);
+$("#shoreAxis").onclick = () => {
+  setMapHeading(-axis);
+  panel(null);
+};
+$("#grid").onclick = () => {
+  gridVisible.value = !gridVisible.value;
+  $("#grid").setAttribute("aria-pressed", gridVisible.value);
+  $("#grid span").textContent = gridVisible.value ? "ON" : "OFF";
+  dirty = true;
+};
 function draw() {
+  $("#needle").style.transform =
+    "rotate(" + controls.getAzimuthalAngle() + "rad)";
   sky.material.uniforms.pitch.value = cam.getWorldDirection(new V()).y;
   sky.material.uniforms.scale.value = Math.tan((cam.fov * pi) / 360);
   renderer.render(scene, cam);
@@ -772,7 +829,9 @@ installShare((w, h) => {
   const frame = document.createElement("canvas");
   frame.width = w;
   frame.height = h;
+  const gridBefore = gridVisible.value;
   try {
+    gridVisible.value = false;
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
     cam.aspect = w / h;
@@ -780,6 +839,7 @@ installShare((w, h) => {
     draw();
     frame.getContext("2d").drawImage(renderer.domElement, 0, 0);
   } finally {
+    gridVisible.value = gridBefore;
     renderer.setPixelRatio(ratio);
     size();
     draw();
@@ -788,15 +848,16 @@ installShare((w, h) => {
 });
 import {
   axis,
+  parcelScale,
   dims,
   rotate,
   snap,
   issue,
   local,
   sizes,
-} from "./layout.js?v=10";
+} from "./layout.js?v=11";
 const storageKey = "moshimachi.yamashita.1";
-import { landmark } from "./landmarks.js?v=10";
+import { landmark } from "./landmarks.js?v=11";
 const labels = [
   "ホテル",
   "公園",
@@ -1021,6 +1082,7 @@ function parcel(k) {
 }
 function orient(group, p) {
   group.position.set(p.x, 4, p.z);
+  group.scale.setScalar(parcelScale(p));
   group.rotation.y = -axis - (p.q * pi) / 2;
   group.updateMatrixWorld();
 }
@@ -1349,11 +1411,19 @@ function hit(groups) {
 }
 $("#focus").onclick = () => {
   const { x, z, k } = edit.p;
-  const factor = Math.max(1, sizes[k][0] / 108, k === 9 ? 1.4 : 1);
+  const factor =
+    Math.max(1, sizes[k][0] / 108, k === 9 ? 1.4 : 1) * parcelScale(edit.p);
   controls.target.set(x, 5, z);
   cam.position.set(x - 155 * factor, 330 * factor, z + 226 * factor);
   controls.update();
 };
+const sizeButtons = document.querySelectorAll("#scales button");
+for (const b of sizeButtons)
+  b.onclick = () => {
+    if (!edit) return;
+    edit.p.size = b.dataset.scale;
+    move(edit.p, false);
+  };
 function begin(p, index = -1) {
   const group = parcel(p.k);
   const [w, d] = sizes[p.k];
@@ -1375,6 +1445,7 @@ function begin(p, index = -1) {
   };
   if (index >= 0) models[index].visible = false;
   scene.add(group);
+  $("#scales").hidden = p.k === 4;
   $("#delete").hidden = index < 0;
   $("#copy").hidden = index < 0;
   document.body.classList.add("editing");
@@ -1393,6 +1464,12 @@ function move(pos, align = true) {
   )
     p = raw;
   edit.p = p;
+  for (const b of sizeButtons)
+    b.setAttribute("aria-pressed", b.dataset.scale === (p.size || "medium"));
+  $("#measure").textContent =
+    dims(p)
+      .map((v) => +v.toFixed(1))
+      .join(" × ") + " m";
   garden.mask(p);
   const error = issue(p, edit.others, site);
   orient(edit.group, p);

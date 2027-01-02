@@ -41,3 +41,14 @@ for (let k = 5; k < 15; k++)
     assert.equal(issue(building, [], shore), "");
     assert.ok(issue(building, [p], shore));
   }
+
+import { dims } from "../moshi/layout.js";
+const resort = { ...p, k: 11 };
+assert.deepEqual(dims(resort), [148, 110]);
+assert.deepEqual(dims({ ...resort, size: "large" }), [185, 137.5]);
+assert.deepEqual(dims({ ...resort, size: "small", q: 1 }), [82.5, 111]);
+assert.deepEqual(dims({ ...p, k: 4, size: "small" }), [172, 144]);
+const [dx, dz] = rotate(124, 0, axis);
+const neighbor = { ...p, x: p.x + dx, z: p.z + dz };
+assert.equal(issue(resort, [neighbor], shore), "");
+assert.ok(issue({ ...resort, size: "large" }, [neighbor], shore));

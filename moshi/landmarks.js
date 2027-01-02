@@ -120,10 +120,16 @@ export function landmark(k, box, lights, tree) {
       for (const x of [-38, 38])
         for (let i = 0; i < 21; i++) {
           const y = 12 + i * 4;
-          box(x, -14, y, 32, 33, 4, steel);
-          box(x, -14, y + 3, 33, 34, 0.7, gold);
+          box(x, -14, y, 32, 33, 4, i % 2 ? 0x29526a : 0x32637b);
+          box(x, -14, y + 3, 33, 34, 0.7, i % 5 === 0 ? gold : 0x7698a3);
           if (i % 3 === 0) lamp(x, -14, y + 2, 33, 34, 0.7);
         }
+      for (const x of [-38, 38]) {
+        for (const k of [-16, -8, 0, 8, 16])
+          box(x + k, -14, 12, 1, 35, 84, k % 16 === 0 ? 0xeacf94 : 0x95b8bb);
+        for (const k of [-12, -6, 0, 6, 12])
+          box(x, -14 + k, 12, 34, 0.75, 84, 0x95b8bb);
+      }
       box(0, -14, 96, 115, 37, 7, glass);
       box(0, -14, 103, 118, 40, 2, gold);
       box(0, -14, 105, 112, 34, 1, 0x74ac71);

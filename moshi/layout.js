@@ -22,7 +22,7 @@ export function rotate(x, z, a) {
   return [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];
 }
 export function dims(p) {
-  const d = sizes[p.k];
+  const d = sizes[p.k].map((v) => v * parcelScale(p));
   return p.q % 2 ? [d[1], d[0]] : d;
 }
 export function local(a, b) {
@@ -80,4 +80,13 @@ export function issue(p, others, shore) {
       return "隣の施設と重なっています";
   }
   return "";
+}
+export function parcelScale(p) {
+  return p.k === 4
+    ? 1
+    : p.size === "small"
+      ? 0.75
+      : p.size === "large"
+        ? 1.25
+        : 1;
 }
