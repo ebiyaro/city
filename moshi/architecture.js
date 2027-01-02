@@ -41,7 +41,7 @@ export function sculpt(group, k, dusk) {
     cap(y + h, w + 1, d + 1, o, trim);
     if (glow)
       band(
-        ring(y + h - 0.65, w + 1.08, d + 1.08, o),
+        ring(y + h - 1.18, w + 1.08, d + 1.08, o),
         ring(y + h + 0.02, w + 1.08, d + 1.08, o),
         glow,
         true,
@@ -61,7 +61,7 @@ export function sculpt(group, k, dusk) {
         { x: w - 26, p: 0.64 },
         ivory,
         i % 3 ? 0x4394b4 : blue,
-        i % 4 === 3 ? 0xffd39c : 0,
+        i % 3 === 2 ? 0xffd39c : 0,
       );
     }
   }

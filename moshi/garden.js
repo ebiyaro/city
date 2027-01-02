@@ -117,7 +117,56 @@ export function createGarden(site, ground, inside, scene, store, initial) {
   function paths() {
     return [...automatic, ...visibleRoutes().map(({ s }) => s)];
   }
-  function setRoads(lines) {
+  let parcels = [];
+  // Link each entrance to the nearest segment, only over short gaps.
+  function plazas() {
+    const network = paths();
+    ctx.save();
+    ctx.clip(outline);
+    ctx.lineCap = "round";
+    for (const p of parcels) {
+      const [w, d] = dims(p);
+      ctx.save();
+      ctx.translate(p.x, p.z);
+      ctx.rotate(axis);
+      ctx.fillStyle = "#d6cbb6";
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 - 5, -d / 2 - 5, w + 10, d + 10, 10);
+      ctx.fill();
+      ctx.restore();
+      let end,
+        dist = Infinity;
+      for (const { points } of network) {
+        for (let i = 1; i < points.length; i++) {
+          const [x, z] = points[i - 1],
+            a = points[i][0] - x,
+            b = points[i][1] - z;
+          const t = Math.min(
+            1,
+            Math.max(0, ((p.x - x) * a + (p.z - z) * b) / (a * a + b * b || 1)),
+          );
+          const u = x + a * t,
+            v = z + b * t,
+            r = Math.hypot(u - p.x, v - p.z);
+          if (r < dist) {
+            end = [u, v];
+            dist = r;
+          }
+        }
+      }
+      if (dist < Math.max(w, d) / 2 + 61) {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.z);
+        ctx.lineTo(...end);
+        ctx.strokeStyle = "#e0d2b9";
+        ctx.lineWidth = 11;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function setRoads(lines, plan) {
+    parcels = plan;
     automatic = lines;
     redraw();
   }
@@ -150,6 +199,7 @@ export function createGarden(site, ground, inside, scene, store, initial) {
     ctx.fillRect(left, top, canvas.width, canvas.height);
     for (const stroke of layers)
       if (!route(stroke) && stroke.type !== "remove") apply(stroke);
+    plazas();
     drawNetwork(
       ctx,
       joinedPaths(extra ? [...paths(), extra] : paths(), ([x, z]) =>
@@ -351,10 +401,12 @@ export function createGarden(site, ground, inside, scene, store, initial) {
     mesh.setMatrixAt(mesh.count, coordinate.matrix);
     mesh.setColorAt(mesh.count++, new T.Color(color));
   }
-  let lampHeads,
+  let halos,
+    lampHeads,
     evening = false;
   function setEvening(value) {
     evening = value;
+    if (halos) halos.visible = value;
     if (lampHeads) lampHeads.material.emissive.set(value ? 0xffc578 : 0);
   }
   function rebuild(plan, roads) {
@@ -434,11 +486,21 @@ export function createGarden(site, ground, inside, scene, store, initial) {
     // Space furniture by distance along the path, independent of touch frequency.
     const furniture = planting(new T.BoxGeometry(), 1200, true);
     lampHeads = planting(new T.BoxGeometry(), 400, false);
+    // One instanced translucent falloff for all pools of light.
+    halos = planting(new T.BoxGeometry(), 400, false);
+    halos.material.dispose();
+    halos.material = new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `varying vec2 v;void main(){v=position.xz*2.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 v;void main(){float a=max(0.,1.-length(v));gl_FragColor=vec4(1.,.68,.26,.68*a*a);}`,
+    });
     setEvening(evening);
     const placed = [];
     const carriageways = joinedPaths(paths()).filter((s) => s.type === "road");
     for (const { s } of visibleRoutes()) {
-      if (s.type !== "walk") continue;
+      const road = s.type === "road",
+        offset = road ? 9.5 : 5.3;
       let next = 12;
       for (let i = 1; i < s.points.length && placed.length < 400; i++) {
         const [ax, az] = s.points[i - 1],
@@ -447,19 +509,19 @@ export function createGarden(site, ground, inside, scene, store, initial) {
         const length = Math.hypot(dx, dz);
         if (!length) continue;
         for (; next < length && placed.length < 400; next += 26) {
-          const x = ax + (next * dx - 5.3 * dz) / length,
-            z = az + (next * dz + 5.3 * dx) / length;
+          const x = ax + (next * dx - offset * dz) / length,
+            z = az + (next * dz + offset * dx) / length;
           const location = [x, z];
           if (
             !inside(site, x, z) ||
-            snapEnd(location, carriageways, 11) !== location ||
+            (!road && snapEnd(location, carriageways, 11) !== location) ||
             space(x, z) < 3 ||
             pathColors.has(surface(x, z)) ||
             placed.some((p) => Math.hypot(p.x - x, p.z - z) < 15)
           )
             continue;
           placed.push({ x, z });
-          if (placed.length % 3 === 0) {
+          if (!road && placed.length % 3 === 0) {
             const angle = -Math.atan2(dz, dx);
             put(furniture, x, 4.6, z, 3.8, 0.48, 1.15, 0xad6337, angle);
             put(
@@ -475,7 +537,8 @@ export function createGarden(site, ground, inside, scene, store, initial) {
             );
           } else {
             put(furniture, x, 6.1, z, 0.36, 4.2, 0.36, 0x364758, 0);
-            put(lampHeads, x, 8.35, z, 1.15, 0.72, 1.15, 0xffedbe, 0);
+            put(lampHeads, x, 8.35, z, 2.15, 1.3, 2.15, 0xffedbe, 0);
+            put(halos, x, 4.18, z, 32, 0.04, 32, 0xffffff, 0);
           }
         }
         next -= length;
@@ -535,7 +598,7 @@ export function createGarden(site, ground, inside, scene, store, initial) {
         r * 6,
       );
     }
-    for (const m of [trunks, crowns, blooms, furniture, lampHeads]) {
+    for (const m of [trunks, crowns, blooms, furniture, lampHeads, halos]) {
       if (m.count) greenery.add(m);
       else {
         m.dispose();

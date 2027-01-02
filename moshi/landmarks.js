@@ -37,6 +37,19 @@ export function landmark(k, box, lights, tree) {
         const t = (i * Math.PI) / 16,
           c = Math.cos(t),
           s = Math.sin(t);
+        for (const z of [-2.8, 2.8])
+          box(
+            39 * c,
+            z,
+            46 + 39 * s,
+            8,
+            0.65,
+            1.65,
+            i % 8 < 4 ? 0xff9784 : 0xffdd90,
+            0,
+            t + Math.PI / 2,
+            lights,
+          );
         const color = [0xee5848, gold, sea, 0x548ce0][i % 4];
         for (const z of [-2, 2])
           box(39 * c, z, 46 + 39 * s, 8, 1.3, 1.4, cream, 0, t + Math.PI / 2);
@@ -122,7 +135,13 @@ export function landmark(k, box, lights, tree) {
           const y = 12 + i * 4;
           box(x, -14, y, 32, 33, 4, i % 2 ? 0x29526a : 0x32637b);
           box(x, -14, y + 3, 33, 34, 0.7, i % 5 === 0 ? gold : 0x7698a3);
-          if (i % 3 === 0) lamp(x, -14, y + 2, 33, 34, 0.7);
+          if (i % 5 === 0) lamp(x, -14, y + 2, 34, 35, 1.1);
+          for (let j = -3; j <= 3; j++) {
+            if (Math.sin(i * 47 + j * 9 + x) > 0.05)
+              lamp(x + j * 4.2, -14, y + 0.55, 3, 33.4, 2.2, 0xffdc95);
+            if (Math.sin(i * 93 + j * 5 + x) > 0.14)
+              lamp(x, -14 + j * 4.3, y + 0.55, 32.6, 3.2, 2.2, 0xffc778);
+          }
         }
       for (const x of [-38, 38]) {
         for (const k of [-16, -8, 0, 8, 16])
@@ -143,7 +162,9 @@ export function landmark(k, box, lights, tree) {
         for (const z of [-24, -14, -4]) tree(x, z, 106);
       for (const x of [-46, 46])
         for (let z = 10; z <= 32; z += 11) tree(x, z, 13);
-      lamp(0, -14, 96, 116, 38, 1);
+      lamp(0, -14, 96, 116, 38, 1.6);
+      lamp(0, -18, 106.99, 70, 15, 0.14, 0x47deee);
+      lamp(0, 18, 14.6, 77, 17, 0.16, 0x59d9ec);
       break;
     case 12: // Concert arena
       box(0, 0, 0.5, 67, 46, 21, glass);

@@ -8,7 +8,7 @@ const [, site] = JSON.parse(
 );
 async function verify({ plan, layers }) {
   const code = await encode(plan, layers, site);
-  const url = service + "?v=13#p=" + code;
+  const url = service + "?v=14#p=" + code;
   const intent = new URL(description("案", "", url).href);
   assert.equal(intent.searchParams.get("url"), url);
   assert.deepEqual(await decode(code, site), { plan, layers });
@@ -66,3 +66,28 @@ for (const invalid of [
   );
 }
 await assert.rejects(decode("A".repeat(1801), site));
+// Old links use absolute point coordinates. Keep v13 imports working.
+const legacy = new Blob([JSON.stringify([1, plan, []])])
+  .stream()
+  .pipeThrough(new CompressionStream("deflate"));
+assert.deepEqual(
+  await decode(
+    Buffer.from(await new Response(legacy).arrayBuffer()).toString("base64url"),
+    site,
+  ),
+  { plan, layers: [] },
+);
+const detailed = example(2, site);
+for (let i = 0; i < 6; i++) {
+  detailed.layers.push({
+    type: "flower",
+    radius: 16,
+    points: Array.from({ length: 60 }, (_, j) => [
+      j * 3 - 230,
+      Math.round(-155 + Math.sin(j / 8 + i) * 20 + i * 6),
+    ]),
+  });
+}
+await verify(detailed);
+assert.ok((await encode(detailed.plan, detailed.layers, site)).length < 1800);
+await assert.rejects(decode("A".repeat(12001), site));

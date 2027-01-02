@@ -111,12 +111,19 @@ with sync_playwright() as pw:
     page.tap("#undo")
     assert state() == paths
     # Share a real hand-drawn plan. A remix must not overwrite the local original.
+    page.tap("#light")
+    page.tap("#light")
     page.tap("#shoot")
     page.wait_for_selector("#photo[open]")
+    page.fill("#concept", "海と空 & 横浜")
+    page.select_option("#composition", "current")
     link = parse_qs(urlsplit(page.get_attribute("#xpost", "href")).query)["url"][0]
     assert "#p=" in link
-    page.goto(f"http://127.0.0.1:{server.server_port}/moshi/?v=13#" + urlsplit(link).fragment)
+    page.goto(f"http://127.0.0.1:{server.server_port}/moshi/?v=14#" + urlsplit(link).fragment)
     ready()
+    assert page.inner_text("#light") == "夜景"
+    assert page.inner_text("#planTitle") == "海と空 & 横浜"
+    assert page.input_value("#composition") == "current"
     assert not page.is_visible("#build")
     page.tap("#remix")
     page.tap("#build")

@@ -8,15 +8,15 @@
   <meta property="og:title" content="もしマチ ｜ 横浜・山下ふ頭" />
   <meta
     property="og:description"
-    content="山下ふ頭が白紙になったら、あなたはどんな街をつくる？ スマホで街を描いて、自分だけの再開発案をシェアしよう。"
+    content="山下ふ頭が白紙になったら、あなたはどんな街をつくる？ スマホで街を描いて、自分だけの再私の山下ふ頭しよう。"
   />
   <meta
     property="og:image"
-    content="https://ebiyaro.github.io/city/moshi/port-v13.jpg"
+    content="https://ebiyaro.github.io/city/moshi/port-v14.jpg"
   />
   <meta
     property="og:image:alt"
-    content="もしマチで作った山下ふ頭の個人構想・海辺のホテル"
+    content="もしマチで作った山下ふ頭の個人構想・一泊したくなる港"
   />
   <meta name="twitter:card" content="summary_large_image" />
   <style>
@@ -1031,6 +1031,79 @@
       font-weight: 700;
       color: #185b51;
     }
+
+    #starter a {
+      padding: 0 0 7px;
+      overflow: hidden;
+      font-size: clamp(10px, 2.85vw, 12px);
+      white-space: nowrap;
+      background: #102f46;
+      color: white;
+    }
+    #starter img {
+      display: block;
+      width: 100%;
+      height: clamp(46px, 9vh, 90px);
+      object-fit: cover;
+      margin-bottom: 6px;
+    }
+    #photo #download {
+      background: #e7f2f2;
+      color: #0f554d;
+    }
+    #photo #composition {
+      margin: 0 0 7px;
+    }
+    #photo summary {
+      cursor: pointer;
+      font-weight: 700;
+      padding: 6px 0;
+    }
+    #photo input#concept {
+      margin: 5px 0;
+    }
+    #photo .preview {
+      background: #142f44;
+    }
+    #photo #copyPlan {
+      background: #105e58;
+      color: white;
+      margin: 6px 0;
+    }
+    #photo img {
+      max-height: min(37dvh, 370px);
+    }
+    #photo:has(#native:not([hidden])) img {
+      max-height: min(31dvh, 350px);
+    }
+    #photo #result {
+      margin: 0;
+    }
+    #photo #linkNote {
+      font-size: 12px;
+    }
+    @media (max-height: 700px) {
+      #photo img {
+        max-height: 30dvh;
+      }
+      #photo:has(#native:not([hidden])) img {
+        max-height: 26dvh;
+      }
+    }
+    #shared:not([hidden]) {
+      flex-wrap: wrap;
+    }
+    #planTitle {
+      width: 100%;
+      font-size: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    body:not(.reading) #planTitle,
+    #planTitle:empty {
+      display: none;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -1065,7 +1138,7 @@
   </aside>
   <footer>
     <section id="invalid" hidden>
-      案を開けませんでした。元の保存データを表示しています。<a href="?v=13"
+      案を開けませんでした。元の保存データを表示しています。<a href="?v=14"
         >閉じる</a
       >
     </section>
@@ -1073,15 +1146,20 @@
       <strong style="font-size: 17px">山下ふ頭、あなたならどうする？</strong
       ><br />「つくる」で白紙から。作例も試せます。
       <div>
-        <a href="?v=13&sample=0">海辺の森</a
-        ><a href="?v=13&sample=1">スポーツの港</a
-        ><a href="?v=13&sample=2">海辺のホテル</a>
+        <a href="?v=14&sample=0"
+          ><img src="sample14-0.jpg" alt="" />海まで続く森</a
+        ><a href="?v=14&sample=1"
+          ><img src="sample14-1.jpg" alt="" />海風のスタジアム</a
+        ><a href="?v=14&sample=2"
+          ><img src="sample14-2.jpg" alt="" />一泊したくなる港</a
+        >
       </div>
     </section>
     <section id="shared" hidden>
+      <strong id="planTitle" dir="auto"></strong>
       <button id="remix">この案を作り替える</button
-      ><span id="draft">このタブで仮保存<br />残すには撮影からURLをコピー</span
-      ><a href="?v=13">自分の案へ</a>
+      ><span id="draft">このタブで仮保存<br />撮影からリンクを保存</span
+      ><a href="?v=14">自分の案へ</a>
     </section>
     <section id="garden" hidden>
       <div id="guide" role="status">指でなぞって植栽 ・ 二本指で拡大</div>
@@ -1284,14 +1362,14 @@
       </p>
       <a href="sources.html">地図・3Dデータの出典</a>
       <p>保存中の案を残して作例を見る</p>
-      <a href="?v=13&sample=0">海辺の森</a> ・
-      <a href="?v=13&sample=1">スポーツの港</a> ・
-      <a href="?v=13&sample=2">海辺のホテル</a>
+      <a href="?v=14&sample=0">海まで続く森</a> ・
+      <a href="?v=14&sample=1">海風のスタジアム</a> ・
+      <a href="?v=14&sample=2">一泊したくなる港</a>
     </details>
   </dialog>
   <dialog id="photo" aria-labelledby="shareTitle">
     <div id="photoTop">
-      <strong id="shareTitle">開発案をシェア</strong
+      <strong id="shareTitle">私の山下ふ頭</strong
       ><button aria-label="閉じる" onclick="this.closest('dialog').close()">
         ×
       </button>
@@ -1303,35 +1381,29 @@
       <option value="current">編集画面の視点</option>
     </select>
     <div class="preview"><img alt="横浜港の撮影画像" /></div>
-    <div class="row">
-      <select id="format" aria-label="画像の比率">
-        <option value="portrait">縦 4:5</option>
-        <option value="wide">横 16:9</option>
-        <option value="screen">画面の比率</option>
-      </select>
-      <label><input type="checkbox" id="useTitle" checked /> 題名</label
-      ><label><input type="checkbox" id="logo" checked /> ロゴ</label>
-    </div>
-    <p id="linkNote"></p>
-    <button id="copyPlan">案のURLをコピー</button
-    ><label
-      >題名 <em>空欄で自動提案</em
-      ><input
-        type="text"
-        id="concept"
-        maxlength="26"
-        placeholder="例　海と森をつなぐスタジアム"
-    /></label>
-    <label class="row"
-      >想定事業費 <em>任意</em
-      ><input
-        type="text"
-        id="amount"
-        maxlength="9"
-        inputmode="numeric"
-        placeholder="例 1800"
-      />億円</label
-    >
+    <input id="concept" aria-label="案の題名" type="text" maxlength="26" />
+    <details>
+      <summary>画像の比率・ロゴ・想定事業費</summary>
+      <div class="row">
+        <select id="format" aria-label="画像の比率">
+          <option value="portrait">縦 4:5</option>
+          <option value="wide">横 16:9</option>
+          <option value="screen">画面の比率</option>
+        </select>
+        <label><input type="checkbox" id="useTitle" checked /> 題名</label
+        ><label><input type="checkbox" id="logo" checked /> ロゴ</label>
+      </div>
+      <label class="row"
+        >想定事業費 <em>任意</em
+        ><input
+          type="text"
+          id="amount"
+          maxlength="9"
+          inputmode="numeric"
+          placeholder="例 1800"
+        />億円</label
+      >
+    </details>
     <div id="result" role="status"></div>
     <button id="native" hidden>画像と投稿文を共有</button>
     <div class="row">
@@ -1340,6 +1412,8 @@
         >𝕏 投稿画面へ ↗</a
       >
     </div>
+    <button id="copyPlan">この案のリンクをコピー</button>
+    <p id="linkNote"></p>
     <p>
       Xの投稿画面には本文とURLが入ります。保存した画像を添付してください。共有先によっては本文の貼り付けが必要です。
     </p>
@@ -1350,7 +1424,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=13").catch((e) => {
+    import("./view.js?v=14").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

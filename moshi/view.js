@@ -64,7 +64,7 @@ const sky = new T.Mesh(
  void main(){
  vec3 ray=normalize(vec3(st/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.)*mat3(viewMatrix));
  float y=clamp(ray.y,0.,1.);
- float dist=length(ray-normalize(vec3(-1.,.084,-.22)));
+ float dist=length(ray-normalize(vec3(-1.,.049,-.35)));
  vec3 evening=mix(vec3(1.,.63,.38),vec3(.48,.36,.59),smoothstep(0.,.18,y));
  evening=mix(evening,vec3(.12,.18,.4),smoothstep(.10,.44,y));
  evening+=vec3(.42,.34,.11)*exp(-dist*6.)+vec3(.5,.63,.7)*(1.-smoothstep(.016,.019,dist));
@@ -128,7 +128,7 @@ const water = new T.Mesh(
  float n=wave(q+time*.25)*.65+wave(q*2.6-time*.31)*.35;
  float sun=pow(max(0.,dot(normalize(v.xz),vec2(.72,.694))),25.);
  vec3 base=mix(vec3(.04,.38,.57),vec3(.115,.65,.725),wave(p.xz*.002));
- float path=pow(max(0.,dot(normalize(v.xz),normalize(vec2(1.,.22)))),120.);
+ float path=pow(max(0.,dot(normalize(v.xz),normalize(vec2(1.,.35)))),120.);
  vec3 sunset=mix(vec3(.085,.16,.30),vec3(.78,.44,.47),pow(1.-v.y,4.));
  sunset+=vec3(1.,.59,.21)*path*(.22+smoothstep(.44,.76,n))*(1.-v.y);
  base=mix(base,sunset,dusk);
@@ -177,13 +177,14 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=13";
-import { example, encode, decode } from "./plans.js?v=13";
+import { createGarden } from "./garden.js?v=14";
+import { example, encode, decode, themes } from "./plans.js?v=14";
 const params = new URLSearchParams(location.search);
+const snapshotParams = new URLSearchParams(location.hash.slice(1));
 const shared = location.hash.startsWith("#p=");
 let source;
 try {
-  if (shared) source = await decode(location.hash.slice(3), site);
+  if (shared) source = await decode(snapshotParams.get("p"), site);
   else if (params.has("sample"))
     source = example(Number(params.get("sample")), site);
 } catch {
@@ -193,14 +194,23 @@ addEventListener("hashchange", () => location.reload());
 let draft = params.get("draft");
 if (!/^[0-9a-f-]{36}$/.test(draft)) draft = null;
 let reading = !!source && !draft;
-const prefix = () =>
-  source
-    ? "moshi." +
-      (draft || "preview") +
-      location.hash +
-      params.get("sample") +
-      "."
-    : "";
+const prefix = () => (source ? "moshi." + (draft || "preview") + "." : "");
+let revision = 0;
+async function syncDraft() {
+  if (!draft || !source) return;
+  const id = ++revision;
+  try {
+    const code = await encode(plan, garden.snapshot(), site);
+    if (id !== revision) return;
+    const url = new URL(location.href);
+    url.hash =
+      "p=" + code + "&time=" + timeOfDay + "&view=" + $("#composition").value;
+    window.history.replaceState(null, "", url);
+  } catch {
+    if (id === revision)
+      $("#draft").textContent = "タブ内のみ保存。アドレスは更新できません";
+  }
+}
 const store = {
   getItem(key) {
     return source
@@ -756,10 +766,10 @@ function lighting() {
     hills.forEach((h, i) => h.material.color.set([0x16203a, 0x263459][i]));
     sun.position.set(800, 1200, 600);
     sun.color.set(0x8ea9ff);
-    sun.intensity = 0.31;
-    hemi.color.set(0x8eb2fa);
+    sun.intensity = 0.44;
+    hemi.color.set(0xa3c2ff);
     hemi.groundColor.set(0x516697);
-    hemi.intensity = 0.56;
+    hemi.intensity = 0.82;
     scene.fog = new T.FogExp2(0x203559, 0.00017);
     document.body.style.background = "#10233e";
   }
@@ -929,7 +939,7 @@ function frame(t) {
 draw();
 $("#loading").remove();
 requestAnimationFrame(frame);
-import { installShare } from "./share.js?v=13";
+import { installShare } from "./share.js?v=14";
 // Project parcel corners onto both camera axes, including depth in the fit.
 function compose(view) {
   if (view === "current") return;
@@ -982,6 +992,7 @@ function compose(view) {
     );
   }
   cam.position.copy(center).addScaledVector(dir, distance);
+  return center;
 }
 installShare(
   (w, h, view) => {
@@ -1013,7 +1024,13 @@ installShare(
     return frame;
   },
   () => encode(plan, garden.snapshot(), site),
+  () =>
+    [...cam.position.toArray(), ...controls.target.toArray()]
+      .map((n) => +n.toFixed(2))
+      .join(","),
   () => {
+    if (source && !shared && !draft)
+      return themes[Number(params.get("sample"))];
     const names = [...new Set(plan.map((p) => labels[p.k]))];
     if (!names.length) return "私の山下ふ頭";
     if (names.length > 5) return "海にひらく、私の山下ふ頭";
@@ -1031,8 +1048,8 @@ import {
   sizes,
 } from "./layout.js?v=12";
 const storageKey = "moshimachi.yamashita.1";
-import { landmark } from "./landmarks.js?v=11";
-import { sculpt } from "./architecture.js?v=12";
+import { landmark } from "./landmarks.js?v=14";
+import { sculpt } from "./architecture.js?v=14";
 const labels = [
   "ホテル",
   "公園",
@@ -1086,14 +1103,37 @@ function parcel(k) {
   const [w, d] = sizes[k];
   const part = (y, a, b, h, c, x = 0, z = 0) => box(x, z, y, a, b, h, c);
   const green = k === 1;
-  part(0.04, w, d, 0.38, green ? 0x81b956 : 0xe6e1d4);
+  part(0.04, w, d, 0.38, green ? 0x81b956 : 0xd6cbb6);
   for (const sign of [-1, 1]) {
-    part(0.43, w, 3, 0.1, 0xfbf5e5, 0, sign * (d / 2 - 2));
-    part(0.43, 3, d, 0.1, 0xfbf5e5, sign * (w / 2 - 2));
+    part(0.43, w, 3, 0.1, 0xeadabe, 0, sign * (d / 2 - 2));
+    part(0.43, 3, d, 0.1, 0xeadabe, sign * (w / 2 - 2));
     for (let j = -1; j <= 1; j += 2) {
       part(0.45, 7, d * 0.32, 0.26, 0x86af54, sign * (w / 2 - 6), j * d * 0.25);
       for (let i = -1; i <= 1; i++)
         tree(sign * (w / 2 - 6), j * d * 0.25 + i * 7, 0.75);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const z = side * (d / 2 - 2);
+    for (let j = -1; j <= 1; j++) {
+      const x = j * (w / 2 - 10);
+      part(0.5, 0.36, 0.36, 4, 0x324458, x, z);
+      box(x, z, 4.5, 1.6, 1.2, 1.1, 0xffda88, 0, 0, lights);
+    }
+    for (const sign of [-1, 1]) {
+      box(
+        sign * (w / 2 - 1),
+        0,
+        0.51,
+        1.15,
+        d - 8,
+        0.26,
+        0xffbe69,
+        0,
+        0,
+        lights,
+      );
+      part(0.55, 5, 1.4, 0.7, 0xb18058, sign * 11, z);
     }
   }
   if (k >= 5) landmark(k, box, lights, tree);
@@ -1215,22 +1255,24 @@ function parcel(k) {
   const solid = batch(new T.BoxGeometry(), boxes.splice(start));
   solid.castShadow = solid.receiveShadow = true;
   // Procedural glazing: mullions and a view-dependent sky tint on glazed stories.
-  if (k === 0 || k === 3)
-    solid.material.onBeforeCompile = (shader) => {
-      shader.uniforms.nightLights = nightLights;
-      shader.vertexShader =
-        "varying vec3 glazing;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
+  solid.material.onBeforeCompile = (shader) => {
+    shader.uniforms.nightLights = nightLights;
+    shader.vertexShader =
+      "varying vec3 glazing;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
    vec3 scaleM=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    glazing=vec3(dot(position.xz,scaleM.xz),instanceMatrix[3].y,float(scaleM.x>15. && scaleM.y==4. && abs(normal.y)<.1));`,
-        );
-      shader.fragmentShader =
-        "varying vec3 glazing;uniform float nightLights;\n" +
-        shader.fragmentShader.replace(
-          "#include <opaque_fragment>",
-          `
+      );
+    shader.fragmentShader =
+      "varying vec3 glazing;uniform float nightLights;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+    float upright=1.-smoothstep(.05,.3,abs(normal.y));
+    float band=1.-smoothstep(.14,.22,abs(fract(glazing.x/4.)-.5));
+    outgoingLight+=nightLights*vec3(.27,.126,.035)*(.15+upright*(.32+band*.94));
     if(glazing.z>.5){
      float seam=abs(fract(glazing.x/3.4)-.5);
      float aa=min(fwidth(glazing.x)/3.4,.26);
@@ -1244,8 +1286,8 @@ function parcel(k) {
      outgoingLight=mix(outgoingLight,vec3(.21,.28,.31),border*.68);
     }
     #include <opaque_fragment>`,
-        );
-    };
+      );
+  };
   group.add(
     solid,
     batch(new T.IcosahedronGeometry(0.55, 0), leaves.splice(leafStart)),
@@ -1365,7 +1407,7 @@ function roads() {
       streetAreas.push({ x, z, w: len, d: 16, angle });
       lines.push({ type: "road", points });
     }
-  garden.setRoads(lines);
+  garden.setRoads(lines, plan);
 }
 let brush = "wood",
   painting = null;
@@ -1450,6 +1492,7 @@ function painted(saved, undo = false) {
   if (!undo) history.push("garden");
   garden.rebuild(plan, streetAreas);
   refresh();
+  syncDraft();
   guide.textContent = saved
     ? isRoute()
       ? roadHint()
@@ -1590,6 +1633,45 @@ try {
 }
 choose(0);
 rebuild();
+if (source) {
+  const view = snapshotParams.get("view");
+  if (shared && ["city", "bridge", "all"].includes(view))
+    $("#composition").value = view;
+  if (shared && snapshotParams.has("title")) {
+    const title = snapshotParams.get("title").slice(0, 26);
+    $("#concept").value = title;
+    $("#useTitle").checked = !!title;
+    $("#planTitle").textContent = title;
+  } else if (!shared)
+    $("#planTitle").textContent = themes[Number(params.get("sample"))];
+  const period = shared
+    ? Number(snapshotParams.get("time"))
+    : [0, 1, 2][Number(params.get("sample"))];
+  if (period === 1 || period === 2)
+    for (let i = 0; i < period; i++) $("#light").click();
+  if (reading) {
+    const fov = cam.fov;
+    let target;
+    const pose = (snapshotParams.get("pose") || "").split(",").map(Number);
+    if (
+      view === "current" &&
+      pose.length === 6 &&
+      pose.every((n) => Number.isFinite(n) && Math.abs(n) < 6000) &&
+      pose[1] > pose[4] &&
+      pose[4] >= 0 &&
+      pose[4] < 500 &&
+      Math.hypot(pose[3], pose[5]) < 1500
+    ) {
+      cam.position.fromArray(pose);
+      target = new V().fromArray(pose, 3);
+      $("#composition").value = "current";
+    } else target = compose($("#composition").value);
+    cam.fov = fov;
+    controls.target.copy(target);
+    controls.update();
+    dirty = true;
+  }
+}
 const canvas = renderer.domElement,
   picker = new T.Raycaster();
 function point(e) {
@@ -1696,6 +1778,7 @@ function cancel() {
 function save(next) {
   plan = next;
   rebuild();
+  syncDraft();
   try {
     store.setItem(storageKey, JSON.stringify(plan));
   } catch {

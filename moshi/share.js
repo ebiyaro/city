@@ -76,7 +76,7 @@ function drawCard(ctx, base, concept, budget, logo) {
     ctx.fillText(concept, pad, y, w - 2 * pad);
   }
 }
-export function installShare(capture, encode, suggest) {
+export function installShare(capture, encode, pose, suggest) {
   const $ = (s) => document.querySelector(s);
   const modal = $("#photo"),
     picture = $("#photo img"),
@@ -85,7 +85,8 @@ export function installShare(capture, encode, suggest) {
     amount = $("#amount");
   const out = document.createElement("canvas");
   const context = out.getContext("2d");
-  let target,
+  let baseURL,
+    target,
     generation = 0,
     base,
     file,
@@ -116,7 +117,26 @@ export function installShare(capture, encode, suggest) {
     const title = $("#useTitle").checked
       ? concept.value.trim() || concept.placeholder
       : "";
-    const data = description(title, amount.value, target);
+    target = baseURL;
+    if (baseURL !== service) {
+      const meta = new URLSearchParams({
+        time: String(
+          ["昼間", "夕方", "夜景"].indexOf($("#light span").textContent),
+        ),
+        view: $("#composition").value,
+        title,
+      });
+      if ($("#composition").value === "current") meta.set("pose", pose());
+      target += "&" + meta;
+    }
+    const long = target.length > 1900;
+    $("#linkNote").textContent =
+      target === service
+        ? "リンク容量を超えたか、圧縮に対応していません。画像を保存してください。"
+        : long
+          ? "長いリンクです。直接コピーして共有してください。Xの本文にはサイトURLのみ入ります。"
+          : "リンクで街・時間帯・題名を共有します。金額は画像と投稿文のみ。";
+    const data = description(title, amount.value, long ? service : target);
     caption = data.caption;
     $("#postText").value = caption;
     link.href = data.href;
@@ -151,20 +171,15 @@ export function installShare(capture, encode, suggest) {
     ready(false);
     $("#shoot").disabled = true;
     try {
-      target = service + "?v=13#p=" + (await encode());
+      baseURL = service + "?v=14#p=" + (await encode());
     } catch {
-      target = service;
+      baseURL = service;
     } finally {
       $("#shoot").disabled = false;
     }
     if (id !== generation) return;
     concept.placeholder = suggest();
-    $("#copyPlan").hidden = target === service;
-    $("#linkNote").textContent =
-      target === service
-        ? "案が大きいか、圧縮に対応していません。投稿にはサイトURLのみ入ります。"
-        : "URLで施設・道・緑地を復元できます。題名と金額は含みません。";
-
+    $("#copyPlan").hidden = baseURL === service;
     const ratio = innerWidth / innerHeight;
     screen =
       ratio >= 1
