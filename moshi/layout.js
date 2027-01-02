@@ -7,6 +7,16 @@ export const sizes = [
   [72, 60],
   [72, 60],
   [172, 144],
+  [116, 88],
+  [102, 78],
+  [84, 68],
+  [88, 64],
+  [60, 60],
+  [76, 62],
+  [148, 110],
+  [108, 82],
+  [100, 84],
+  [88, 68],
 ];
 export function rotate(x, z, a) {
   return [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];

@@ -34,3 +34,10 @@ assert(
   ),
 );
 console.log("Placement checks passed");
+
+for (let k = 5; k < 15; k++)
+  for (let q = 0; q < 4; q++) {
+    const building = { ...p, k, q };
+    assert.equal(issue(building, [], shore), "");
+    assert.ok(issue(building, [p], shore));
+  }

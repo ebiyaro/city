@@ -16,3 +16,17 @@ assert.deepEqual(crossing(a, b, [40, -10], [40, 30]), [40, 0]);
 assert.deepEqual(crossing(a, b, [50, 0], [50, 30]), [50, 0]);
 assert.equal(crossing(a, b, [10, 4], [80, 4]), null);
 assert.deepEqual(snapEnd([40, 8], [{ points: [a, b] }]), [40, 0]);
+
+import { joinedPaths } from "../moshi/routes.js";
+const road = (...points) => ({ type: "road", points });
+const left = road([0, 0], [40, 0]),
+  right = road([110, 15], [60, 4]);
+const pair = [left, right];
+const chain = joinedPaths(pair);
+assert.equal(chain.length, 1);
+assert.deepEqual(chain[0].points.at(-1), [110, 15]);
+assert.equal(left.points.length, 2);
+assert.equal(joinedPaths(pair, () => false).length, 2);
+assert.equal(joinedPaths([left, road([0, 13], [40, 13])]).length, 2);
+assert.equal(joinedPaths([left, { ...right, type: "walk" }]).length, 2);
+assert.equal(joinedPaths([left, road([70, 0], [90, 0])]).length, 2);

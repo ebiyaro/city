@@ -148,3 +148,84 @@ export function drawNetwork(ctx, routes) {
   }
   ctx.restore();
 }
+
+// Fill small gaps between facing ends without rewriting the user's strokes.
+// A link disappears automatically if either stroke is removed.
+export function joinedPaths(paths, inside = () => true) {
+  const ends = [];
+  for (const s of paths) {
+    const p = s.points;
+    for (const start of [true, false]) {
+      const a = start ? p[0] : p.at(-1),
+        b = start ? p[1] : p.at(-2);
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d) ends.push({ s, a, x: (a[0] - b[0]) / d, y: (a[1] - b[1]) / d });
+    }
+  }
+  const pairs = [];
+  for (let i = 0; i < ends.length; i++)
+    for (let j = 0; j < i; j++) {
+      const u = ends[i],
+        v = ends[j];
+      if (u.s === v.s || u.s.type !== v.s.type) continue;
+      const dx = v.a[0] - u.a[0],
+        dy = v.a[1] - u.a[1],
+        d = Math.hypot(dx, dy);
+      if (d < 0.01) {
+        u.used = v.used = true;
+        continue;
+      }
+      if (d > (u.s.type === "road" ? 25 : 15)) continue;
+      if (dx * u.x + dy * u.y < 0.48 * d || dx * v.x + dy * v.y > -0.48 * d)
+        continue;
+      pairs.push({ u, v, d });
+    }
+  const links = new Map();
+  for (const { u, v, d } of pairs.sort((a, b) => a.d - b.d)) {
+    if (u.used || v.used) continue;
+    const points = [];
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8,
+        r = 1 - t;
+      points.push(
+        [0, 1].map(
+          (k) =>
+            u.a[k] * r * r * (1 + 2 * t) +
+            v.a[k] * t * t * (1 + 2 * r) +
+            d * r * t * (r * (k ? u.y : u.x) + t * (k ? v.y : v.x)),
+        ),
+      );
+    }
+    if (!points.every(inside)) continue;
+    links.set(u.a, { other: v, points });
+    links.set(v.a, { other: u, points: points.slice().reverse() });
+    u.used = v.used = true;
+  }
+  // Preserve the dash phase across a join. Keep the editable strokes separate.
+  const visited = new Set(),
+    result = [];
+  for (const s of paths) {
+    if (visited.has(s)) continue;
+    visited.add(s);
+    let points = s.points.slice();
+    for (let direction = 0; direction < 2; direction++) {
+      points.reverse();
+      while (links.has(points.at(-1))) {
+        const { other, points: bridge } = links.get(points.at(-1));
+        links.delete(points.at(-1));
+        links.delete(other.a);
+        points.push(...bridge.slice(1, -1), other.a);
+        if (visited.has(other.s)) break;
+        visited.add(other.s);
+        const next = other.s.points;
+        points.push(
+          ...(other.a === next[0]
+            ? next.slice(1)
+            : next.slice(0, -1).reverse()),
+        );
+      }
+    }
+    result.push({ ...s, points });
+  }
+  return result;
+}

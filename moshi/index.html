@@ -731,6 +731,34 @@
     #arcTools button {
       padding: 0 14px;
     }
+    #categories {
+      display: flex;
+      gap: 4px;
+      margin: 0 0 8px;
+      background: #e2edf0;
+      border-radius: 18px;
+      padding: 3px;
+    }
+    #categories button {
+      background: transparent;
+      font-size: 12px;
+      flex: 1;
+      box-shadow: none;
+      height: 38px;
+      padding: 0;
+    }
+    #categories button[aria-pressed="true"] {
+      color: white;
+      background: #153a54;
+    }
+    .editing #categories {
+      display: none;
+    }
+    @media (min-height: 491px) {
+      body:has(#catalog:not([hidden])) aside {
+        bottom: calc(305px + env(safe-area-inset-bottom));
+      }
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -801,6 +829,10 @@
       <div class="catalogHead">
         <div id="hint" role="status">施設を選んでふ頭をタップ</div>
         <button id="clearAll" disabled>一斉クリア</button>
+      </div>
+      <div id="categories" role="group" aria-label="施設の種類">
+        <button>基本</button><button>観光・文化</button
+        ><button>暮らし・娯楽</button>
       </div>
       <div class="choices"></div>
       <div id="editor">
@@ -981,7 +1013,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=9").catch((e) => {
+    import("./view.js?v=10").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

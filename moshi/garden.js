@@ -1,8 +1,14 @@
-import { arc, drawNetwork, pathOf, snapEnd } from "./routes.js?v=9";
+import {
+  joinedPaths,
+  arc,
+  drawNetwork,
+  pathOf,
+  snapEnd,
+} from "./routes.js?v=10";
 // The painted surface stays independent of the building plan. Coordinates are
 // in metres, projected onto a single canvas over the pier's bounding box.
 import * as T from "./lib.js?v=3";
-import { axis, dims } from "./layout.js";
+import { axis, dims } from "./layout.js?v=10";
 const colors = {
   road: "#526278",
   walk: "#edcf98",
@@ -144,7 +150,12 @@ export function createGarden(site, ground, inside, scene) {
     ctx.fillRect(left, top, canvas.width, canvas.height);
     for (const stroke of layers)
       if (!route(stroke) && stroke.type !== "remove") apply(stroke);
-    drawNetwork(ctx, extra ? [...paths(), extra] : paths());
+    drawNetwork(
+      ctx,
+      joinedPaths(extra ? [...paths(), extra] : paths(), ([x, z]) =>
+        inside(site, x, z),
+      ),
+    );
     if (extra) {
       for (const [x, z] of extra.ends) {
         ctx.beginPath();
@@ -425,7 +436,7 @@ export function createGarden(site, ground, inside, scene) {
     lampHeads = planting(new T.BoxGeometry(), 400, false);
     setEvening(evening);
     const placed = [];
-    const carriageways = paths().filter((s) => s.type === "road");
+    const carriageways = joinedPaths(paths()).filter((s) => s.type === "road");
     for (const { s } of visibleRoutes()) {
       if (s.type !== "walk") continue;
       let next = 12;

@@ -177,7 +177,7 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=9";
+import { createGarden } from "./garden.js?v=10";
 const garden = createGarden(site, ground, inside, scene);
 const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
@@ -786,9 +786,34 @@ installShare((w, h) => {
   }
   return frame;
 });
-import { axis, dims, rotate, snap, issue, local, sizes } from "./layout.js";
+import {
+  axis,
+  dims,
+  rotate,
+  snap,
+  issue,
+  local,
+  sizes,
+} from "./layout.js?v=10";
 const storageKey = "moshimachi.yamashita.1";
-const labels = ["ホテル", "公園", "商業施設", "オフィス", "スタジアム"];
+import { landmark } from "./landmarks.js?v=10";
+const labels = [
+  "ホテル",
+  "公園",
+  "商業施設",
+  "オフィス",
+  "スタジアム",
+  "観覧車",
+  "水族館",
+  "美術館",
+  "市場",
+  "展望塔",
+  "マンション",
+  "IR",
+  "アリーナ",
+  "学校",
+  "温室",
+];
 const history = [],
   models = [];
 let plan = [],
@@ -830,7 +855,8 @@ function parcel(k) {
         tree(sign * (w / 2 - 6), j * d * 0.25 + i * 7, 0.75);
     }
   }
-  if (green) {
+  if (k >= 5) landmark(k, box, lights, tree);
+  else if (green) {
     part(0.5, 72, 5, 0.1, 0xffecd1);
     part(0.5, 6, 60, 0.1, 0xffecd1);
     part(0.62, 22, 18, 0.4, 0xfef5d6);
@@ -1240,7 +1266,16 @@ $("#build").onclick = () => {
     panel("catalog");
   } else panel(null);
 };
+const categories = document.querySelectorAll("#categories button");
+categories.forEach((button, j) => (button.onclick = () => choose(j * 5)));
 function choose(i) {
+  const category = Math.floor(i / 5);
+  categories.forEach((button, j) =>
+    button.setAttribute("aria-pressed", j === category),
+  );
+  document
+    .querySelectorAll(".choices button")
+    .forEach((button, j) => (button.hidden = Math.floor(j / 5) !== category));
   selected = i;
   document
     .querySelectorAll(".choices button")
@@ -1256,7 +1291,9 @@ function thumbnails() {
   labels.forEach((name, k) => {
     const obj = parcel(k);
     preview.add(obj);
-    const h = [82, 12, 22, 130, 26][k],
+    const h = [82, 12, 22, 130, 26, 88, 27, 24, 15, 148, 48, 106, 33, 16, 20][
+        k
+      ],
       r = Math.max(sizes[k][0] * 1.85, h * 1.87);
     camera.position.set(r * 0.48, h * 0.46 + r * 0.59, r * 0.78);
     camera.lookAt(0, h * 0.46, 0);
@@ -1312,7 +1349,7 @@ function hit(groups) {
 }
 $("#focus").onclick = () => {
   const { x, z, k } = edit.p;
-  const factor = k === 4 ? 1.6 : 1;
+  const factor = Math.max(1, sizes[k][0] / 108, k === 9 ? 1.4 : 1);
   controls.target.set(x, 5, z);
   cam.position.set(x - 155 * factor, 330 * factor, z + 226 * factor);
   controls.update();
