@@ -78,6 +78,16 @@ with sync_playwright() as pw:
     assert road["type"] == "road" and len(road["points"]) == 2
     assert walk["type"] == "walk" and len(walk["points"]) > 2
     page.tap("#routes button:nth-child(3)")
+    draw([(170, 180), (210, 300)])
+    page.tap("#arcCancel")
+    assert state() == paths
+    draw([(170, 180), (210, 300)])
+    page.locator("#bend").fill("-25")
+    page.tap("#arcOk")
+    assert state()[1][-1]["mode"] == 4
+    page.tap("#undo")
+    assert state() == paths
+    page.tap("#routes button:nth-child(4)")
     page.touchscreen.tap(190, 240)
     assert state()[1][-1]["type"] == "remove"
     page.tap("#undo")

@@ -1,3 +1,4 @@
+import { arc, drawNetwork, pathOf, snapEnd } from "./routes.js?v=9";
 // The painted surface stays independent of the building plan. Coordinates are
 // in metres, projected onto a single canvas over the pier's bounding box.
 import * as T from "./lib.js?v=3";
@@ -105,36 +106,30 @@ export function createGarden(site, ground, inside, scene) {
   function route(s) {
     return s.type === "road" || s.type === "walk";
   }
-  function routePath(points) {
-    const path = new Path2D();
-    path.moveTo(...points[0]);
-    for (let i = 1; i < points.length - 1; i++) {
-      const a = points[i],
-        b = points[i + 1];
-      path.quadraticCurveTo(...a, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-    }
-    path.lineTo(...points.at(-1));
-    return path;
+  let automatic = [],
+    pending = null;
+  function paths() {
+    return [...automatic, ...visibleRoutes().map(({ s }) => s)];
   }
-  function drawRoute(s) {
-    const path = routePath(s.points);
-    ctx.save();
-    ctx.lineJoin = ctx.lineCap = "round";
-    function line(width, color) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.stroke(path);
+  function setRoads(lines) {
+    automatic = lines;
+    redraw();
+  }
+  function bend(value) {
+    const { points, radius } = arc(...pending.ends, value);
+    pending.points = points;
+    redraw(pending);
+    return { radius, valid: points.every(([x, z]) => inside(site, x, z)) };
+  }
+  function finishArc(save) {
+    const stroke = pending;
+    pending = null;
+    if (save && stroke) {
+      delete stroke.ends;
+      return commit(stroke);
     }
-    if (s.type === "road") {
-      line(16, "#ede6d7");
-      line(11, colors.road);
-      ctx.setLineDash([5, 7]);
-      line(1, "#fcf1cb");
-    } else {
-      line(8, "#b49267");
-      line(6, colors.walk);
-    }
-    ctx.restore();
+    redraw();
+    return null;
   }
   function visibleRoutes() {
     const removed = new Set(
@@ -144,14 +139,23 @@ export function createGarden(site, ground, inside, scene) {
       .map((s, index) => ({ s, index }))
       .filter(({ s, index }) => route(s) && !removed.has(index));
   }
-  function redraw() {
+  function redraw(extra) {
     ctx.fillStyle = baseLawn;
     ctx.fillRect(left, top, canvas.width, canvas.height);
     for (const stroke of layers)
       if (!route(stroke) && stroke.type !== "remove") apply(stroke);
-    const paths = visibleRoutes();
-    for (const kind of ["walk", "road"])
-      for (const { s } of paths) if (s.type === kind) drawRoute(s);
+    drawNetwork(ctx, extra ? [...paths(), extra] : paths());
+    if (extra) {
+      for (const [x, z] of extra.ends) {
+        ctx.beginPath();
+        ctx.arc(x, z, 7, 0, 2 * Math.PI);
+        ctx.fillStyle = "#136659";
+        ctx.fill();
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
     // Preserve a continuous waterfront walk, including after a flood fill.
     edge(24, "#c3b79c");
     edge(22, "#f1e2c5");
@@ -200,14 +204,14 @@ export function createGarden(site, ground, inside, scene) {
       const next = [Math.round(p.x), Math.round(p.z)];
       if (
         last &&
-        Math.hypot(last[0] - p.x, last[1] - p.z) < (current.mode ? 10 : 2)
+        Math.hypot(last[0] - p.x, last[1] - p.z) < (current.mode === 1 ? 3 : 2)
       )
         return false;
-      if (!current.mode && pts.length > 1) pts.pop();
+      if (current.mode !== 1 && pts.length > 1) pts.pop();
       pts.push(next);
       ctx.drawImage(backdrop, left, top);
       texture.needsUpdate = true;
-      if (pts.length > 1) drawRoute(current);
+      if (pts.length > 1) drawNetwork(ctx, [current]);
       return true;
     }
     if (!p || !inside(site, p.x, p.z)) {
@@ -235,9 +239,7 @@ export function createGarden(site, ground, inside, scene) {
       ctx.lineCap = "round";
       const found = visibleRoutes()
         .reverse()
-        .find(({ s }) =>
-          ctx.isPointInStroke(routePath(s.points), x - left, z - top),
-        );
+        .find(({ s }) => ctx.isPointInStroke(pathOf(s), x - left, z - top));
       ctx.restore();
       if (!found) return null;
       s.index = found.index;
@@ -245,6 +247,24 @@ export function createGarden(site, ground, inside, scene) {
     if (route(s) && s.points.length < 2) {
       redraw();
       return null;
+    }
+    if (route(s)) {
+      const lines = paths();
+      for (const i of [0, s.points.length - 1]) {
+        const snapped = snapEnd(s.points[i], lines);
+        if (inside(site, ...snapped)) s.points[i] = snapped;
+      }
+      if (
+        s.mode !== 1 &&
+        Math.hypot(...s.points[0].map((v, i) => v - s.points[1][i])) < 4
+      ) {
+        redraw();
+        return null;
+      }
+      if (s.mode === 4) {
+        pending = { ...s, ends: s.points };
+        return "bend";
+      }
     }
     return commit(s);
   }
@@ -320,6 +340,12 @@ export function createGarden(site, ground, inside, scene) {
     mesh.setMatrixAt(mesh.count, coordinate.matrix);
     mesh.setColorAt(mesh.count++, new T.Color(color));
   }
+  let lampHeads,
+    evening = false;
+  function setEvening(value) {
+    evening = value;
+    if (lampHeads) lampHeads.material.emissive.set(value ? 0xffc578 : 0);
+  }
   function rebuild(plan, roads) {
     if (greenery) {
       greenery.removeFromParent();
@@ -366,22 +392,13 @@ export function createGarden(site, ground, inside, scene) {
       rgb(colors.road),
       rgb(colors.walk),
       0xede6d7,
-      0xb49267,
+      0xae926d,
+      0xf3dfb9,
+      0xe6c797,
+      0xcba977,
       0xfcf1cb,
     ]);
-    for (const { x, z, border, r, scale, phase } of samples) {
-      const i = 4 * (Math.floor(x - left) + canvas.width * Math.floor(z - top));
-      const value = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
-      if (
-        offsets.some((delta) => {
-          const j = i + 4 * delta;
-          return pathColors.has(
-            (pixels[j] << 16) | (pixels[j + 1] << 8) | pixels[j + 2],
-          );
-        })
-      )
-        continue;
-      if (value !== wood && value !== flower && value !== autoGrass) continue;
+    function space(x, z) {
       let clearance = Infinity;
       for (const a of areas) {
         const dx = x - a.x,
@@ -397,6 +414,76 @@ export function createGarden(site, ground, inside, scene) {
         );
         if (clearance < 7) break;
       }
+      return clearance;
+    }
+    function surface(x, z) {
+      const i = 4 * (Math.floor(x - left) + canvas.width * Math.floor(z - top));
+      return (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
+    }
+    // Space furniture by distance along the path, independent of touch frequency.
+    const furniture = planting(new T.BoxGeometry(), 1200, true);
+    lampHeads = planting(new T.BoxGeometry(), 400, false);
+    setEvening(evening);
+    const placed = [];
+    const carriageways = paths().filter((s) => s.type === "road");
+    for (const { s } of visibleRoutes()) {
+      if (s.type !== "walk") continue;
+      let next = 12;
+      for (let i = 1; i < s.points.length && placed.length < 400; i++) {
+        const [ax, az] = s.points[i - 1],
+          dx = s.points[i][0] - ax,
+          dz = s.points[i][1] - az;
+        const length = Math.hypot(dx, dz);
+        if (!length) continue;
+        for (; next < length && placed.length < 400; next += 26) {
+          const x = ax + (next * dx - 5.3 * dz) / length,
+            z = az + (next * dz + 5.3 * dx) / length;
+          const location = [x, z];
+          if (
+            !inside(site, x, z) ||
+            snapEnd(location, carriageways, 11) !== location ||
+            space(x, z) < 3 ||
+            pathColors.has(surface(x, z)) ||
+            placed.some((p) => Math.hypot(p.x - x, p.z - z) < 15)
+          )
+            continue;
+          placed.push({ x, z });
+          if (placed.length % 3 === 0) {
+            const angle = -Math.atan2(dz, dx);
+            put(furniture, x, 4.6, z, 3.8, 0.48, 1.15, 0xad6337, angle);
+            put(
+              furniture,
+              x - (0.5 * dz) / length,
+              5.05,
+              z + (0.5 * dx) / length,
+              3.8,
+              0.7,
+              0.2,
+              0x794622,
+              angle,
+            );
+          } else {
+            put(furniture, x, 6.1, z, 0.36, 4.2, 0.36, 0x364758, 0);
+            put(lampHeads, x, 8.35, z, 1.15, 0.72, 1.15, 0xffedbe, 0);
+          }
+        }
+        next -= length;
+      }
+    }
+    for (const { x, z, border, r, scale, phase } of samples) {
+      const i = 4 * (Math.floor(x - left) + canvas.width * Math.floor(z - top));
+      const value = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
+      if (
+        offsets.some((delta) => {
+          const j = i + 4 * delta;
+          return pathColors.has(
+            (pixels[j] << 16) | (pixels[j + 1] << 8) | pixels[j + 2],
+          );
+        })
+      )
+        continue;
+      if (value !== wood && value !== flower && value !== autoGrass) continue;
+      const clearance = space(x, z);
       if (clearance < 7) continue;
       if (value === flower) {
         for (let i = 0; i < 6; i++) {
@@ -437,7 +524,7 @@ export function createGarden(site, ground, inside, scene) {
         r * 6,
       );
     }
-    for (const m of [trunks, crowns, blooms]) {
+    for (const m of [trunks, crowns, blooms, furniture, lampHeads]) {
       if (m.count) greenery.add(m);
       else {
         m.dispose();
@@ -471,6 +558,10 @@ export function createGarden(site, ground, inside, scene) {
     rebuild,
     mask,
     replace,
+    setEvening,
+    setRoads,
+    bend,
+    finishArc,
     snapshot: () => layers.slice(),
     get count() {
       return layers.length;

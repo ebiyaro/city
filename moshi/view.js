@@ -177,7 +177,7 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=8";
+import { createGarden } from "./garden.js?v=9";
 const garden = createGarden(site, ground, inside, scene);
 const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
@@ -690,6 +690,7 @@ $("#light").onclick = () => {
 
   lighting();
   updateWindows();
+  garden.setEvening(dusk);
   draw();
 };
 function size() {
@@ -793,8 +794,7 @@ const history = [],
 let plan = [],
   selected = 0,
   edit = null,
-  auto = true,
-  streets = null;
+  auto = true;
 try {
   const data = JSON.parse(localStorage.getItem(storageKey));
   if (Array.isArray(data))
@@ -865,6 +865,18 @@ function parcel(k) {
         );
       box(75 * c, 60 * s, 0.6, 5, 11, 20, 0x407395, angle);
       box(78 * c, 63 * s, 0.6, 2, 3, 23, 0xffffff, angle);
+      box(
+        68 * c,
+        53 * s,
+        24 + 2 * s * s,
+        23,
+        2,
+        1.2,
+        i % 4 === 0 ? 0x63dbff : 0xffecbe,
+        angle,
+        0,
+        lights,
+      );
       box(68 * c, 53 * s, 22 + 2 * s * s, 24, 12, 2, 0xfff7ec, angle);
     }
   } else {
@@ -1032,9 +1044,7 @@ function rebuild() {
 // Only lay a street in a shared 16 m gap, never around an isolated lot.
 function roads() {
   streetAreas.length = 0;
-  dispose(streets);
-  streets = null;
-  const start = boxes.length,
+  const lines = [],
     ends = [];
   for (let i = 0; i < plan.length; i++)
     for (let j = 0; j < i; j++) {
@@ -1058,39 +1068,29 @@ function roads() {
         axis,
       );
       const angle = axis + (side ? pi / 2 : 0);
-      const segment = (l, t, y, c, offset = 0) =>
-        box(
-          p.x + dx + Math.cos(angle) * offset,
-          p.z + dz + Math.sin(angle) * offset,
-          y,
-          l,
-          t,
-          0.16,
-          c,
-          -angle,
-        );
+      const x = p.x + dx,
+        z = p.z + dz;
+      const points = [];
       for (const sign of [-1, 1]) {
-        const x = p.x + dx + sign * (len / 2 + 8) * Math.cos(angle),
-          z = p.z + dz + sign * (len / 2 + 8) * Math.sin(angle);
-        const other = ends.find((t) => Math.hypot(t.x - x, t.z - z) < 0.1);
-        if (other && !other.joined) {
-          box(x, z, 4.13, 16, 16, 0.16, 0xf2ebdb, -angle);
-          box(x, z, 4.3, 16, 10, 0.16, 0x526278, -angle);
-          box(x, z, 4.31, 10, 16, 0.16, 0x526278, -angle);
-          streetAreas.push({ x, z, w: 16, d: 16, angle });
-          other.joined = true;
-        } else if (!other) ends.push({ x, z });
+        const ux = sign * Math.cos(angle),
+          uz = sign * Math.sin(angle);
+        const point = [x + (ux * len) / 2, z + (uz * len) / 2];
+        const join = [point[0] + ux * 8, point[1] + uz * 8];
+        const other = ends.find(
+          (e) => Math.hypot(e.join[0] - join[0], e.join[1] - join[1]) < 0.1,
+        );
+        if (other) {
+          other.point.splice(0, 2, ...join);
+          point.splice(0, 2, ...join);
+          streetAreas.push({ x: join[0], z: join[1], w: 16, d: 16, angle });
+        }
+        ends.push({ join, point });
+        points.push(point);
       }
-      streetAreas.push({ x: p.x + dx, z: p.z + dz, w: len, d: 16, angle });
-      segment(len, 16, 4.1, 0xf2ebdb);
-      segment(len, 10, 4.28, 0x526278);
-      for (let k = 4; k < len; k += 8)
-        segment(3, 0.45, 4.46, 0xffffff, k - len / 2);
+      streetAreas.push({ x, z, w: len, d: 16, angle });
+      lines.push({ type: "road", points });
     }
-  if (boxes.length > start) {
-    streets = batch(new T.BoxGeometry(), boxes.splice(start));
-    streets.receiveShadow = true;
-  }
+  garden.setRoads(lines);
 }
 let brush = "wood",
   painting = null;
@@ -1111,9 +1111,34 @@ $("#pan").onclick = () => navigation(!navigating);
 $("#radius").oninput = (e) => {
   guide.textContent = "ブラシの直径　" + +e.target.value * 2 + " m";
 };
-let routeMode = 0;
+let routeMode = 0,
+  bending = false;
+function adjustArc() {
+  const { radius, valid } = garden.bend(+$("#bend").value / 100);
+  guide.textContent = valid
+    ? (Number.isFinite(radius)
+        ? "半径 R " + radius.toFixed(1) + " m"
+        : "直線") + " ・ 左右に動かして調整"
+    : "海にはみ出しています";
+  $("#arcOk").disabled = !valid;
+  dirty = true;
+}
+function closeArc(save = false) {
+  if (!bending) return;
+  bending = false;
+  const result = garden.finishArc(save);
+  document.body.classList.remove("bending");
+  guide.textContent = roadHint();
+  painted(result);
+  dirty = true;
+}
+$("#bend").oninput = adjustArc;
+$("#arcOk").onclick = () => closeArc(true);
+$("#arcCancel").onclick = () => closeArc();
+
 const isRoute = () => brush === "road" || brush === "walk";
 function roadHint() {
+  if (routeMode === 4) return "始点から終点まで引き、半径を調整";
   if (routeMode === 3) return "地図を移動中 ・ 直線か曲線で再開";
   return routeMode === 2
     ? "消したい道をタップ"
@@ -1123,8 +1148,8 @@ function roadHint() {
 document.querySelectorAll("#routes button").forEach(
   (btn, i, list) =>
     (btn.onclick = () => {
-      routeMode = i;
-      navigation(i === 3);
+      routeMode = [0, 1, 4, 2, 3][i];
+      navigation(routeMode === 3);
       list.forEach((b, j) => b.setAttribute("aria-pressed", j === i));
       guide.textContent = roadHint();
     }),
@@ -1167,6 +1192,13 @@ function paintEnd(cancel = false) {
   if (painting === null) return;
   painting = null;
   const result = garden.end(cancel);
+  if (result === "bend") {
+    bending = true;
+    document.body.classList.add("bending");
+    $("#bend").value = 35;
+    adjustArc();
+    return;
+  }
   if (result === null && !cancel)
     guide.textContent = isRoute()
       ? routeMode === 2
@@ -1177,6 +1209,7 @@ function paintEnd(cancel = false) {
   dirty = true;
 }
 function panel(id) {
+  closeArc();
   paintEnd(true);
   const paint = id === "garden";
   if (paint) {
@@ -1589,7 +1622,7 @@ canvas.addEventListener(
         paintEnd(true);
         return;
       }
-      if (!navigating && e.button === 0) {
+      if (!bending && !navigating && e.button === 0) {
         painting = e.pointerId;
         garden.begin(brush, +$("#radius").value, routeMode);
         canvas.setPointerCapture(e.pointerId);

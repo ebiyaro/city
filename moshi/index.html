@@ -701,6 +701,36 @@
         bottom: calc(280px + env(safe-area-inset-bottom));
       }
     }
+    #routes button {
+      padding: 0;
+      min-width: 0;
+      font-size: 12px;
+    }
+    #arcTools,
+    .bending #routes:not([hidden]),
+    .bending .paints,
+    .bending aside,
+    .bending #dock {
+      display: none;
+    }
+    .bending #arcTools {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #bend {
+      flex: 1;
+      min-width: 0;
+      accent-color: #20674f;
+      height: 44px;
+    }
+    #arcOk {
+      background: #20674f;
+      color: white;
+    }
+    #arcTools button {
+      padding: 0 14px;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -732,9 +762,20 @@
       </div>
       <div id="routes" hidden>
         <button aria-pressed="true">直線</button
-        ><button aria-pressed="false">曲線</button
+        ><button aria-pressed="false">手描き</button
+        ><button aria-pressed="false">円弧 R</button
         ><button aria-pressed="false">道を消す</button
         ><button aria-pressed="false">移動</button>
+      </div>
+      <div id="arcTools">
+        <button id="arcCancel">取消</button
+        ><input
+          type="range"
+          min="-100"
+          max="100"
+          aria-label="円弧の曲がり具合"
+          id="bend"
+        /><button id="arcOk">決定</button>
       </div>
       <div id="tools">
         <button id="pan" aria-pressed="false">移動</button>
@@ -861,7 +902,8 @@
     <details>
       <summary>道路・遊歩道を引く</summary>
       <p>
-        「視点」で「真上」を選び、「緑地・道」で道路か遊歩道を選びます。直線は始点から終点までドラッグ。曲線は指でなぞります。「道を消す」で自分で引いた道をタップすると、ひと筆ずつ消せます。
+        「視点」で「真上」を選び、「緑地・道」で道路か遊歩道を選びます。直線は始点から終点までドラッグ。「手描き」は指で自由になぞります。「円弧
+        R」は始点から終点まで引き、スライダーで左右の向きと半径を調整して決定します。「道を消す」で自分で引いた道をタップすると、ひと筆ずつ消せます。
       </p>
     </details>
     <details>
@@ -939,7 +981,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=8").catch((e) => {
+    import("./view.js?v=9").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);
