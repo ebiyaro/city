@@ -177,7 +177,7 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=5";
+import { createGarden } from "./garden.js?v=7";
 const garden = createGarden(site, ground, inside, scene);
 const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
@@ -985,7 +985,14 @@ function updateWindows() {
 function refresh() {
   dirty = true;
   renderer.shadowMap.needsUpdate = true;
+  const reset = history.at(-1)?.type === "clear";
   $("#undo").disabled = !history.length;
+  $("#undo span").textContent = reset ? "クリアを取り消す" : "";
+  $("#undo").setAttribute(
+    "aria-label",
+    reset ? "クリアを取り消す" : "ひとつ戻す",
+  );
+  $("#clearAll").disabled = !plan.length && !garden.count;
 }
 function rebuild() {
   const old = new Map(models.splice(0).map((g) => [g.userData.item, g]));
@@ -1184,6 +1191,20 @@ function thumbnails() {
   });
   size();
 }
+// Only recover the latest clear on reload, never overwrite a newer design.
+const recoveryKey = storageKey + ".lastClear";
+try {
+  const snapshot = JSON.parse(sessionStorage.getItem(recoveryKey));
+  if (plan.length || garden.count) sessionStorage.removeItem(recoveryKey);
+  else if (
+    snapshot?.type === "clear" &&
+    Array.isArray(snapshot.layers) &&
+    Array.isArray(snapshot.plan)
+  )
+    history.push(snapshot);
+} catch {
+  /* In-memory undo works even if browser storage is unavailable. */
+}
 thumbnails();
 choose(0);
 rebuild();
@@ -1298,11 +1319,43 @@ function commit(remove) {
 $("#confirm").onclick = () => commit(false);
 $("#delete").onclick = () => commit(true);
 $("#cancel").onclick = cancel;
+const resetDialog = $("#resetDialog");
+$("#clearAll").onclick = () => {
+  const items = [];
+  if (plan.length) items.push("施設" + plan.length + "件と自動生成された道路");
+  if (garden.count) items.push("塗った緑地・舗装");
+  $("#resetScope").textContent =
+    items.join("、") + "を消して、初期の芝生に戻します。";
+  resetDialog.showModal();
+};
+$("#keep").onclick = () => resetDialog.close();
+$("#erase").onclick = () => {
+  if (!resetDialog.open) return;
+  resetDialog.close();
+  panel(null);
+  const snapshot = { type: "clear", plan, layers: garden.snapshot() };
+  history.push(snapshot);
+  try {
+    sessionStorage.removeItem(recoveryKey);
+    sessionStorage.setItem(recoveryKey, JSON.stringify(snapshot));
+  } catch {
+    /* Storage quota may be exhausted. */
+  }
+  garden.replace([]);
+  save([]);
+};
 $("#undo").onclick = () => {
   if (history.length) {
     const last = history.pop();
     if (last === "garden") painted(garden.undo(), true);
-    else save(last);
+    else if (last.type === "clear") {
+      garden.replace(last.layers);
+      save(last.plan);
+      try {
+        sessionStorage.removeItem(recoveryKey);
+      } catch {}
+      choose(selected);
+    } else save(last);
   }
 };
 $("#rotate").onclick = () => {

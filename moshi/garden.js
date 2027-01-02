@@ -329,5 +329,23 @@ export function createGarden(site, ground, inside, scene) {
     extent.value.set(w / 2 + 7, d / 2 + 7, 1);
   }
   redraw();
-  return { begin, paint, end, fill, undo, rebuild, mask };
+  function replace(next) {
+    layers = next;
+    redraw();
+    return persist();
+  }
+  return {
+    begin,
+    paint,
+    end,
+    fill,
+    undo,
+    rebuild,
+    mask,
+    replace,
+    snapshot: () => layers.slice(),
+    get count() {
+      return layers.length;
+    },
+  };
 }

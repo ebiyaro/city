@@ -263,7 +263,7 @@
       bottom: calc(110px + env(safe-area-inset-bottom));
     }
     body.expanded aside {
-      bottom: calc(225px + env(safe-area-inset-bottom));
+      bottom: calc(252px + env(safe-area-inset-bottom));
     }
     button:disabled {
       opacity: 0.48;
@@ -605,6 +605,68 @@
     #info p {
       margin: 0 0 12px;
     }
+
+    .catalogHead,
+    #resetActions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    #hint {
+      flex: 1;
+      padding: 0;
+    }
+    .editing .catalogHead {
+      display: none;
+    }
+    #clearAll {
+      background: transparent;
+      color: #a63526;
+      box-shadow: none;
+      font-size: 13px;
+      padding: 0 10px;
+    }
+    #resetDialog {
+      background: white;
+      font-size: 15px;
+    }
+    #resetDialog h2 {
+      font-size: 20px;
+      margin: 0;
+    }
+    #resetDialog p {
+      font-weight: 400;
+    }
+    #resetActions button {
+      flex: 1;
+      font-size: 14px;
+      padding: 0;
+    }
+    #keep {
+      background: #edf4f7;
+      color: #153a54;
+    }
+    #erase {
+      background: #b03628;
+    }
+    aside {
+      align-items: flex-end;
+    }
+    #undo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #undo span:not(:empty) {
+      padding: 0 10px 0 5px;
+      font-size: 14px;
+    }
+    #undo:has(span:not(:empty)) {
+      background: #153a54;
+      color: white;
+      padding-left: 12px;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -614,6 +676,7 @@
   <aside>
     <button id="undo" aria-label="ひとつ戻す">
       <svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h10q7 0 7 9" /></svg>
+      <span></span>
     </button>
     <button id="home" aria-label="全景に戻る">
       <svg viewBox="0 0 24 24">
@@ -652,7 +715,10 @@
       </nav>
     </section>
     <section id="catalog" hidden>
-      <div id="hint" role="status">施設を選んでふ頭をタップ</div>
+      <div class="catalogHead">
+        <div id="hint" role="status">施設を選んでふ頭をタップ</div>
+        <button id="clearAll" disabled>一斉クリア</button>
+      </div>
       <div class="choices"></div>
       <div id="editor">
         <div id="message" role="status"></div>
@@ -709,6 +775,19 @@
     >© OpenStreetMap contributors ・ PLATEAU ・ 出典</a
   >
   <div id="loading">横浜港を読み込み中…</div>
+  <dialog
+    id="resetDialog"
+    aria-labelledby="resetTitle"
+    aria-describedby="resetScope"
+  >
+    <h2 id="resetTitle">一斉クリアしますか？</h2>
+    <p id="resetScope"></p>
+    <p>この画面を開いている間は「クリアを取り消す」で元に戻せます。</p>
+    <div id="resetActions">
+      <button id="keep" autofocus>キャンセル</button
+      ><button id="erase">クリアする</button>
+    </div>
+  </dialog>
   <dialog id="info" aria-label="遊び方">
     <div class="guideHead">
       遊び方<button
@@ -750,9 +829,9 @@
       </p>
     </details>
     <details>
-      <summary>保存・取り消し・出典</summary>
+      <summary>一斉クリア・保存・出典</summary>
       <p>
-        配置と緑地はこのブラウザに自動保存します。画面を開いている間は、全面に塗った後も矢印で一つずつ戻せます。
+        「つくる」から「一斉クリア」で初期の芝生に戻せます。配置と緑地はこのブラウザに自動保存します。画面を開いている間は、全面に塗った後も矢印で一つずつ戻せます。
       </p>
       <p>
         更地の陸側境界は暫定です。周辺の建物・植栽・船舶・橋は簡略化しています。
@@ -812,7 +891,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=6").catch((e) => {
+    import("./view.js?v=7").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);
