@@ -12,11 +12,11 @@
   />
   <meta
     property="og:image"
-    content="https://ebiyaro.github.io/city/moshi/night-v5.png"
+    content="https://ebiyaro.github.io/city/moshi/port-v13.jpg"
   />
   <meta
     property="og:image:alt"
-    content="もしマチで作った山下ふ頭の夜景の一例"
+    content="もしマチで作った山下ふ頭の個人構想・海辺のホテル"
   />
   <meta name="twitter:card" content="summary_large_image" />
   <style>
@@ -960,6 +960,77 @@
     .actions button {
       font-weight: 650;
     }
+
+    body:not(.expanded):has(#shared:not([hidden])) aside {
+      bottom: calc(190px + env(safe-area-inset-bottom));
+    }
+    #copyPlan {
+      display: block;
+      width: 100%;
+      margin: 6px 0 12px;
+      background: #e3f1ef;
+      color: #105349;
+    }
+    #starter,
+    #shared,
+    #invalid {
+      background: #fffffff2;
+      text-align: center;
+      font-size: 13px;
+      padding: 12px;
+      color: #113650;
+    }
+    #starter div,
+    #shared:not([hidden]) {
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      gap: 5px;
+    }
+    #starter div {
+      margin-top: 8px;
+    }
+    #starter a,
+    #shared a,
+    #remix {
+      background: #e3f1ef;
+      color: #105349;
+      border-radius: 13px;
+      font-size: 13px;
+      font-weight: 750;
+      text-decoration: none;
+      padding: 12px 6px;
+      flex: 1;
+      width: auto;
+      height: auto;
+    }
+    #remix {
+      background: #136550;
+      color: white;
+    }
+    #draft {
+      flex: 1.6;
+      font-size: 12px;
+    }
+    .expanded #starter,
+    .expanded #shared:not([hidden]),
+    .editing #shared:not([hidden]),
+    .reading #build,
+    .reading #landscape,
+    .reading #undo {
+      display: none;
+    }
+    .reading #dock {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    #photo #composition {
+      width: 100%;
+      margin-top: 8px;
+    }
+    #photo #linkNote {
+      font-weight: 700;
+      color: #185b51;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -993,6 +1064,25 @@
     </button>
   </aside>
   <footer>
+    <section id="invalid" hidden>
+      案を開けませんでした。元の保存データを表示しています。<a href="?v=13"
+        >閉じる</a
+      >
+    </section>
+    <section id="starter" hidden>
+      <strong style="font-size: 17px">山下ふ頭、あなたならどうする？</strong
+      ><br />「つくる」で白紙から。作例も試せます。
+      <div>
+        <a href="?v=13&sample=0">海辺の森</a
+        ><a href="?v=13&sample=1">スポーツの港</a
+        ><a href="?v=13&sample=2">海辺のホテル</a>
+      </div>
+    </section>
+    <section id="shared" hidden>
+      <button id="remix">この案を作り替える</button
+      ><span id="draft">このタブで仮保存<br />残すには撮影からURLをコピー</span
+      ><a href="?v=13">自分の案へ</a>
+    </section>
     <section id="garden" hidden>
       <div id="guide" role="status">指でなぞって植栽 ・ 二本指で拡大</div>
       <div class="paints">
@@ -1113,7 +1203,7 @@
       padding: 2px;
     "
     href="sources.html"
-    >© OpenStreetMap contributors ・ PLATEAU ・ 出典</a
+    >非公式 ｜ © OpenStreetMap contributors ・ PLATEAU ・ 出典</a
   >
   <div id="loading">横浜港を読み込み中…</div>
   <dialog
@@ -1181,18 +1271,22 @@
     <details>
       <summary>夜景にする・撮影する</summary>
       <p>
-        「昼間」をタップすると夕方、夜景の順に切り替わります。「撮影」で画像にコンセプトや想定事業費を入れて共有できます。
+        「昼間」をタップすると夕方、夜景の順に切り替わります。「撮影」で構図を選び、画像にコンセプトや想定事業費を入れて共有できます。
       </p>
     </details>
     <details>
       <summary>一斉クリア・保存・出典</summary>
       <p>
-        「つくる」から「一斉クリア」で初期の芝生に戻せます。配置と緑地はこのブラウザに自動保存します。画面を開いている間は、全面に塗った後も矢印で一つずつ戻せます。
+        「つくる」から「一斉クリア」で初期の芝生に戻せます。自分の案はこのブラウザに自動保存。共有案と作例の編集はタブ内の仮保存です。撮影から案のURLを控えてください。画面を開いている間は、全面に塗った後も矢印で一つずつ戻せます。
       </p>
       <p>
         更地の陸側境界は暫定です。周辺の建物・植栽・船舶・橋は簡略化しています。
       </p>
       <a href="sources.html">地図・3Dデータの出典</a>
+      <p>保存中の案を残して作例を見る</p>
+      <a href="?v=13&sample=0">海辺の森</a> ・
+      <a href="?v=13&sample=1">スポーツの港</a> ・
+      <a href="?v=13&sample=2">海辺のホテル</a>
     </details>
   </dialog>
   <dialog id="photo" aria-labelledby="shareTitle">
@@ -1202,6 +1296,12 @@
         ×
       </button>
     </div>
+    <select id="composition" aria-label="撮影の構図">
+      <option value="city">おまかせ ・ みなとみらい</option>
+      <option value="bridge">ベイブリッジ</option>
+      <option value="all">ふ頭全体</option>
+      <option value="current">編集画面の視点</option>
+    </select>
     <div class="preview"><img alt="横浜港の撮影画像" /></div>
     <div class="row">
       <select id="format" aria-label="画像の比率">
@@ -1209,10 +1309,13 @@
         <option value="wide">横 16:9</option>
         <option value="screen">画面の比率</option>
       </select>
-      <label><input type="checkbox" id="logo" checked /> ロゴを入れる</label>
+      <label><input type="checkbox" id="useTitle" checked /> 題名</label
+      ><label><input type="checkbox" id="logo" checked /> ロゴ</label>
     </div>
-    <label
-      >コンセプト <em>任意</em
+    <p id="linkNote"></p>
+    <button id="copyPlan">案のURLをコピー</button
+    ><label
+      >題名 <em>空欄で自動提案</em
       ><input
         type="text"
         id="concept"
@@ -1238,7 +1341,7 @@
       >
     </div>
     <p>
-      Xの投稿画面には本文とURLが入ります。保存した画像を添付してください。URLはゲームの入口です。共有先によっては本文の貼り付けが必要です。
+      Xの投稿画面には本文とURLが入ります。保存した画像を添付してください。共有先によっては本文の貼り付けが必要です。
     </p>
     <details>
       <summary>投稿文を確認・コピー</summary>
@@ -1247,7 +1350,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=12").catch((e) => {
+    import("./view.js?v=13").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

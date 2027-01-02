@@ -25,7 +25,7 @@ const autoGrass = rgb(baseLawn),
   wood = rgb(colors.wood),
   flower = rgb(colors.flower);
 const key = "moshimachi.garden.1";
-export function createGarden(site, ground, inside, scene) {
+export function createGarden(site, ground, inside, scene, store, initial) {
   const canvas = document.createElement("canvas");
   const left = -760,
     top = -610;
@@ -48,7 +48,7 @@ export function createGarden(site, ground, inside, scene) {
     current = null,
     greenery = null;
   try {
-    const data = JSON.parse(localStorage.getItem(key));
+    const data = JSON.parse(store.getItem(key)) ?? initial;
     if (Array.isArray(data))
       layers = data.filter(
         (s) =>
@@ -180,7 +180,7 @@ export function createGarden(site, ground, inside, scene) {
   }
   function persist() {
     try {
-      localStorage.setItem(key, JSON.stringify(layers));
+      store.setItem(key, JSON.stringify(layers));
       return true;
     } catch {
       return false;

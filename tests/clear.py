@@ -1,4 +1,5 @@
 """Run with Playwright and Chromium installed. Only touches isolated test storage."""
+from urllib.parse import parse_qs, urlsplit
 import shutil
 import threading
 from functools import partial
@@ -107,6 +108,23 @@ with sync_playwright() as pw:
     page.tap("#clearAll")
     page.tap("#erase")
     assert state() == [[], []]
+    page.tap("#undo")
+    assert state() == paths
+    # Share a real hand-drawn plan. A remix must not overwrite the local original.
+    page.tap("#shoot")
+    page.wait_for_selector("#photo[open]")
+    link = parse_qs(urlsplit(page.get_attribute("#xpost", "href")).query)["url"][0]
+    assert "#p=" in link
+    page.goto(f"http://127.0.0.1:{server.server_port}/moshi/?v=13#" + urlsplit(link).fragment)
+    ready()
+    assert not page.is_visible("#build")
+    page.tap("#remix")
+    page.tap("#build")
+    page.tap("#clearAll")
+    page.tap("#erase")
+    page.reload()
+    ready()
+    assert page.inner_text("#undo") == "クリアを取り消す"
     page.tap("#undo")
     assert state() == paths
     assert not errors, errors

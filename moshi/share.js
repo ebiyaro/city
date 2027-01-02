@@ -1,21 +1,23 @@
-// All rendering stays on the device. The shared URL opens the service, not the saved plan.
 export const service = "https://ebiyaro.github.io/city/moshi/";
-export function description(concept, amount) {
+export function description(concept, amount, target = service) {
   const budget = amount
-    ? "想定事業費 " + Number(amount).toLocaleString("ja-JP") + "億円"
+    ? "作者の想定事業費 " + Number(amount).toLocaleString("ja-JP") + "億円"
     : "";
   const text = [
     concept || "私なら、山下ふ頭をこう変える。",
     budget,
-    "あなたならどんな街にする？",
+    target === service
+      ? "あなたならどんな街にする？"
+      : "この案、あなたならどう変える？",
+    "もしマチ｜非公式の個人構想",
     "#もしマチ #山下ふ頭",
   ]
     .filter(Boolean)
     .join("\n");
   const intent = new URL("https://x.com/intent/post");
   intent.searchParams.set("text", text);
-  intent.searchParams.set("url", service);
-  return { budget, caption: text + "\n" + service, href: intent.href };
+  intent.searchParams.set("url", target);
+  return { budget, caption: text + "\n" + target, href: intent.href };
 }
 function drawCard(ctx, base, concept, budget, logo) {
   const { width: w, height: h } = base;
@@ -48,11 +50,11 @@ function drawCard(ctx, base, concept, budget, logo) {
   }
   ctx.fillStyle = "white";
   font(24, 600);
-  ctx.fillText("横浜・山下ふ頭  /  個人の構想", pad, h - 28 * u);
+  ctx.fillText("山下ふ頭｜非公式・個人の構想", pad, h - 28 * u);
   font(17, 500);
   ctx.textAlign = "right";
   ctx.fillText(
-    "© OpenStreetMap contributors  ·  国土交通省 PLATEAU・国土数値情報",
+    "© OpenStreetMap contributors  ·  国土交通省 PLATEAU・国土数値情報を加工",
     w - pad,
     h - 28 * u,
     w - 2 * pad - 390 * u,
@@ -74,7 +76,7 @@ function drawCard(ctx, base, concept, budget, logo) {
     ctx.fillText(concept, pad, y, w - 2 * pad);
   }
 }
-export function installShare(capture) {
+export function installShare(capture, encode, suggest) {
   const $ = (s) => document.querySelector(s);
   const modal = $("#photo"),
     picture = $("#photo img"),
@@ -83,7 +85,9 @@ export function installShare(capture) {
     amount = $("#amount");
   const out = document.createElement("canvas");
   const context = out.getContext("2d");
-  let base,
+  let target,
+    generation = 0,
+    base,
     file,
     url,
     seq = 0,
@@ -105,12 +109,14 @@ export function installShare(capture) {
       const [w, h] = { portrait: [1080, 1350], wide: [1600, 900], screen }[
         $("#format").value
       ];
-      base = capture(w, h);
+      base = capture(w, h, $("#composition").value);
       out.width = w;
       out.height = h;
     }
-    const title = concept.value.trim();
-    const data = description(title, amount.value);
+    const title = $("#useTitle").checked
+      ? concept.value.trim() || concept.placeholder
+      : "";
+    const data = description(title, amount.value, target);
     caption = data.caption;
     $("#postText").value = caption;
     link.href = data.href;
@@ -140,7 +146,25 @@ export function installShare(capture) {
       90,
     );
   }
-  $("#shoot").onclick = () => {
+  $("#shoot").onclick = async () => {
+    const id = ++generation;
+    ready(false);
+    $("#shoot").disabled = true;
+    try {
+      target = service + "?v=13#p=" + (await encode());
+    } catch {
+      target = service;
+    } finally {
+      $("#shoot").disabled = false;
+    }
+    if (id !== generation) return;
+    concept.placeholder = suggest();
+    $("#copyPlan").hidden = target === service;
+    $("#linkNote").textContent =
+      target === service
+        ? "案が大きいか、圧縮に対応していません。投稿にはサイトURLのみ入ります。"
+        : "URLで施設・道・緑地を復元できます。題名と金額は含みません。";
+
     const ratio = innerWidth / innerHeight;
     screen =
       ratio >= 1
@@ -158,8 +182,19 @@ export function installShare(capture) {
     url = file = base = null;
     out.width = out.height = 1;
   };
-  $("#format").onchange = () => render(true);
-  concept.oninput = $("#logo").onchange = () => render();
+  $("#copyPlan").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(target);
+      $("#linkNote").textContent = "案のURLをコピーしました";
+    } catch {
+      window.prompt("案のURLをコピーしてください", target);
+    }
+  };
+  $("#composition").onchange = $("#format").onchange = () => render(true);
+  $("#useTitle").onchange =
+    concept.oninput =
+    $("#logo").onchange =
+      () => render();
   amount.oninput = () => {
     amount.value = amount.value
       .normalize("NFKC")

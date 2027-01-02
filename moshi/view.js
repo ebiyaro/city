@@ -177,8 +177,61 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
-import { createGarden } from "./garden.js?v=12";
-const garden = createGarden(site, ground, inside, scene);
+import { createGarden } from "./garden.js?v=13";
+import { example, encode, decode } from "./plans.js?v=13";
+const params = new URLSearchParams(location.search);
+const shared = location.hash.startsWith("#p=");
+let source;
+try {
+  if (shared) source = await decode(location.hash.slice(3), site);
+  else if (params.has("sample"))
+    source = example(Number(params.get("sample")), site);
+} catch {
+  $("#invalid").hidden = false;
+}
+addEventListener("hashchange", () => location.reload());
+let draft = params.get("draft");
+if (!/^[0-9a-f-]{36}$/.test(draft)) draft = null;
+let reading = !!source && !draft;
+const prefix = () =>
+  source
+    ? "moshi." +
+      (draft || "preview") +
+      location.hash +
+      params.get("sample") +
+      "."
+    : "";
+const store = {
+  getItem(key) {
+    return source
+      ? draft
+        ? sessionStorage.getItem(prefix() + key)
+        : null
+      : localStorage.getItem(key);
+  },
+  setItem(key, value) {
+    if (source) {
+      if (!draft) throw Error();
+      sessionStorage.setItem(prefix() + key, value);
+    } else localStorage.setItem(key, value);
+  },
+};
+function updateMode() {
+  document.body.classList.toggle("reading", reading);
+  $("#shared").hidden = !source;
+  $("#remix").hidden = !reading;
+  $("#draft").hidden = reading;
+}
+$("#remix").onclick = () => {
+  draft = crypto.randomUUID();
+  const url = new URL(location.href);
+  url.searchParams.set("draft", draft);
+  window.history.replaceState(null, "", url);
+  reading = false;
+  updateMode();
+};
+updateMode();
+const garden = createGarden(site, ground, inside, scene, store, source?.layers);
 const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
 const gridVisible = { value: false };
@@ -876,30 +929,97 @@ function frame(t) {
 draw();
 $("#loading").remove();
 requestAnimationFrame(frame);
-import { installShare } from "./share.js?v=5";
-installShare((w, h) => {
-  const old = cam.aspect,
-    ratio = renderer.getPixelRatio();
-  const frame = document.createElement("canvas");
-  frame.width = w;
-  frame.height = h;
-  const gridBefore = gridVisible.value;
-  try {
-    gridVisible.value = false;
-    renderer.setPixelRatio(1);
-    renderer.setSize(w, h, false);
-    cam.aspect = w / h;
-    cam.updateProjectionMatrix();
-    draw();
-    frame.getContext("2d").drawImage(renderer.domElement, 0, 0);
-  } finally {
-    gridVisible.value = gridBefore;
-    renderer.setPixelRatio(ratio);
-    size();
-    draw();
+import { installShare } from "./share.js?v=13";
+// Project parcel corners onto both camera axes, including depth in the fit.
+function compose(view) {
+  if (view === "current") return;
+  const corners = [];
+  const heights = [
+    86, 14, 24, 134, 32, 94, 32, 30, 18, 155, 52, 114, 40, 20, 24, 115, 52, 156,
+    46, 48,
+  ];
+  for (const p of plan) {
+    const [w, d] = dims(p);
+    for (const a of [-w / 2, w / 2])
+      for (const b of [-d / 2, d / 2]) {
+        const [x, z] = rotate(a, b, axis);
+        for (const y of [4, heights[p.k] * parcelScale(p)])
+          corners.push(new V(x + p.x, y, z + p.z));
+      }
   }
-  return frame;
-});
+  if (!corners.length || view === "all") {
+    corners.push(...site.map(([x, z]) => new V(x, 4, z)));
+  }
+  const low = corners[0].clone(),
+    high = low.clone();
+  for (const c of corners) {
+    low.min(c);
+    high.max(c);
+  }
+  const center = low.add(high).multiplyScalar(0.5);
+  const dir = (
+    view === "bridge"
+      ? new V(-0.83, 0.24, 0.53)
+      : new V(0.87, view === "all" ? 0.65 : 0.3, 0.415)
+  ).normalize();
+  cam.position.copy(center).add(dir);
+  cam.lookAt(center);
+  cam.fov = cam.aspect < 1 ? 52 : 39;
+  const right = new V(1, 0, 0).applyQuaternion(cam.quaternion),
+    up = new V(0, 1, 0).applyQuaternion(cam.quaternion);
+  const t = Math.tan((cam.fov * pi) / 360);
+  let distance = 135;
+  for (const c of corners) {
+    c.sub(center);
+    distance = Math.max(
+      distance,
+      c.dot(dir) +
+        Math.max(
+          Math.abs(c.dot(right)) / (cam.aspect * 0.88),
+          Math.abs(c.dot(up)) / 0.66,
+        ) /
+          t,
+    );
+  }
+  cam.position.copy(center).addScaledVector(dir, distance);
+}
+installShare(
+  (w, h, view) => {
+    const pos = cam.position.clone(),
+      rotation = cam.quaternion.clone();
+    const old = cam.aspect,
+      ratio = renderer.getPixelRatio();
+    const frame = document.createElement("canvas");
+    frame.width = w;
+    frame.height = h;
+    const gridBefore = gridVisible.value;
+    try {
+      gridVisible.value = false;
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h, false);
+      cam.aspect = w / h;
+      compose(view);
+      cam.updateProjectionMatrix();
+      draw();
+      frame.getContext("2d").drawImage(renderer.domElement, 0, 0);
+    } finally {
+      cam.position.copy(pos);
+      cam.quaternion.copy(rotation);
+      gridVisible.value = gridBefore;
+      renderer.setPixelRatio(ratio);
+      size();
+      draw();
+    }
+    return frame;
+  },
+  () => encode(plan, garden.snapshot(), site),
+  () => {
+    const names = [...new Set(plan.map((p) => labels[p.k]))];
+    if (!names.length) return "私の山下ふ頭";
+    if (names.length > 5) return "海にひらく、私の山下ふ頭";
+    return names.slice(0, 2).join("と") + "のある港";
+  },
+);
 import {
   axis,
   parcelScale,
@@ -937,12 +1057,12 @@ const labels = [
 ];
 const history = [],
   models = [];
-let plan = [],
+let plan = source?.plan ?? [],
   selected = 0,
   edit = null,
   auto = true;
 try {
-  const data = JSON.parse(localStorage.getItem(storageKey));
+  const data = JSON.parse(store.getItem(storageKey));
   if (Array.isArray(data))
     plan = data
       .filter(
@@ -1164,6 +1284,12 @@ function updateWindows() {
   });
 }
 function refresh() {
+  $("#starter").hidden = !!(
+    source ||
+    plan.length ||
+    garden.count ||
+    history.length
+  );
   dirty = true;
   renderer.shadowMap.needsUpdate = true;
   const reset = history.at(-1)?.type === "clear";
@@ -1449,10 +1575,10 @@ function thumbnails(category) {
   dirty = true;
 }
 // Only recover the latest clear on reload, never overwrite a newer design.
-const recoveryKey = storageKey + ".lastClear";
+const recoveryKey = () => prefix() + storageKey + ".lastClear";
 try {
-  const snapshot = JSON.parse(sessionStorage.getItem(recoveryKey));
-  if (plan.length || garden.count) sessionStorage.removeItem(recoveryKey);
+  const snapshot = JSON.parse(sessionStorage.getItem(recoveryKey()));
+  if (plan.length || garden.count) sessionStorage.removeItem(recoveryKey());
   else if (
     snapshot?.type === "clear" &&
     Array.isArray(snapshot.layers) &&
@@ -1571,7 +1697,7 @@ function save(next) {
   plan = next;
   rebuild();
   try {
-    localStorage.setItem(storageKey, JSON.stringify(plan));
+    store.setItem(storageKey, JSON.stringify(plan));
   } catch {
     $("#hint").textContent = "この端末には保存できません";
   }
@@ -1607,8 +1733,8 @@ $("#erase").onclick = () => {
   const snapshot = { type: "clear", plan, layers: garden.snapshot() };
   history.push(snapshot);
   try {
-    sessionStorage.removeItem(recoveryKey);
-    sessionStorage.setItem(recoveryKey, JSON.stringify(snapshot));
+    sessionStorage.removeItem(recoveryKey());
+    sessionStorage.setItem(recoveryKey(), JSON.stringify(snapshot));
   } catch {
     /* Storage quota may be exhausted. */
   }
@@ -1623,7 +1749,7 @@ $("#undo").onclick = () => {
       garden.replace(last.layers);
       save(last.plan);
       try {
-        sessionStorage.removeItem(recoveryKey);
+        sessionStorage.removeItem(recoveryKey());
       } catch {}
       choose(selected);
     } else save(last);
@@ -1856,7 +1982,12 @@ for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
         paintEnd(event !== "pointerup");
         return;
       }
-      if (event === "pointerup" && tap && tap.pointerId === e.pointerId) {
+      if (
+        !reading &&
+        event === "pointerup" &&
+        tap &&
+        tap.pointerId === e.pointerId
+      ) {
         const p = point(e);
         if (edit) {
           if (!drag && p) move(p);
