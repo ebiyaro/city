@@ -334,6 +334,88 @@
         font-size: 11px;
       }
     }
+    #dock {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    #dock #landscape.on {
+      background: #20674f;
+      color: white;
+    }
+    .paints,
+    #tools,
+    #tools label {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .paints button,
+    #tools button {
+      box-shadow: none;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 12px;
+      border-radius: 14px;
+    }
+    .paints button:before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--paint);
+      border: 1px solid #0001;
+    }
+    .paints .active {
+      outline: 2px solid #31765f;
+      background: #e4f4e8;
+    }
+    #guide {
+      text-align: center;
+      font-size: 12px;
+      padding: 5px 0 10px;
+    }
+    #tools {
+      padding: 6px 0 0 9px;
+      font-size: 12px;
+    }
+    #tools label {
+      flex: 2;
+    }
+    #radius {
+      accent-color: #20674f;
+      width: 74%;
+      height: 36px;
+    }
+    #tools button {
+      color: #20674f;
+    }
+    body.painting aside {
+      bottom: calc(262px + env(safe-area-inset-bottom));
+    }
+    @media (max-height: 490px) {
+      body.painting aside {
+        bottom: 12px;
+      }
+    }
+    #pan[aria-pressed="true"] {
+      color: white;
+      background: #20674f;
+    }
+    #radius {
+      width: 65%;
+      min-width: 45px;
+    }
+    #tools button {
+      padding: 4px;
+    }
+    #tools {
+      padding-left: 0;
+    }
+    #pan {
+      max-width: 55px;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -352,6 +434,28 @@
     </button>
   </aside>
   <footer>
+    <section id="garden" hidden>
+      <div id="guide" role="status">指でなぞって植栽 ・ 二本指で拡大</div>
+      <div class="paints">
+        <button data-type="grass" style="--paint: #96bf67">芝生</button>
+        <button data-type="wood" style="--paint: #387847">森</button>
+        <button data-type="flower" style="--paint: #ec8298">花畑</button>
+        <button data-type="paving" style="--paint: #c1bbaa">舗装</button>
+      </div>
+      <div id="tools">
+        <button id="pan" aria-pressed="false">移動</button>
+        <label
+          >太さ
+          <input
+            id="radius"
+            type="range"
+            min="8"
+            max="68"
+            step="4"
+            value="32" /></label
+        ><button id="fill">全面に塗る</button>
+      </div>
+    </section>
     <section id="views" hidden>
       <nav>
         <button>全景</button><button>みなとみらい</button
@@ -359,7 +463,7 @@
       </nav>
     </section>
     <section id="catalog" hidden>
-      <div id="hint" role="status">施設を選んで砂色の土地をタップ</div>
+      <div id="hint" role="status">施設を選んでふ頭をタップ</div>
       <div class="choices"></div>
       <div id="editor">
         <div id="message" role="status"></div>
@@ -376,6 +480,11 @@
     <div id="dock">
       <button id="build">
         <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg>つくる
+      </button>
+      <button id="landscape">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 17C-1 5 13 6 21 2c0 13-4 19-14 16M3 22l12-12" /></svg
+        >緑地
       </button>
       <button id="angles">
         <svg viewBox="0 0 24 24">
@@ -414,10 +523,10 @@
   <dialog id="info">
     <b>山下ふ頭を見渡す</b>
     <p>
-      一本指で移動。二本指をそろえて左右に動かすと回転、上下で傾き、開くと拡大。「つくる」で施設を選び、敷地をタップ。位置と向きを調整して決定します。隣の施設に寄せると自動整列して道ができます。配置済みの施設はタップで移動・複製・撤去できます。矢印で一つずつ取り消せます。配置はこのブラウザに保存します。
+      一本指で移動。二本指をそろえて左右に動かすと回転、上下で傾き、開くと拡大。「つくる」で施設を選び、敷地をタップ。位置と向きを調整して決定します。隣の施設に寄せると自動整列して道ができます。配置済みの施設はタップで移動・複製・撤去できます。矢印で一つずつ取り消せます。「緑地」で指を滑らせると塗れます。「移動」を押すと一本指で地図を動かせます。建物・道路の下の緑地は撤去すると戻ります。全面に塗った後も、この画面を開いている間は矢印で戻せます。配置と緑地はこのブラウザに保存します。
     </p>
     <p>
-      街づくりプレビュー 03 ｜
+      街づくりプレビュー 04 ｜
       更地の陸側境界は暫定です。周辺の建物・植栽・船舶・橋は簡略化したイメージです。
     </p>
     <a href="sources.html">地図・3Dデータの出典</a
@@ -428,7 +537,7 @@
     ><button onclick="this.parentElement.close()">戻る</button>
   </dialog>
   <script type="module">
-    import("./view.js?v=3").catch((e) => {
+    import("./view.js?v=4").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);

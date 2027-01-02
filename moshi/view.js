@@ -150,6 +150,9 @@ function slab(points, c, top, depth) {
 for (const ring of land) slab(ring, 0xaab6ab, 3, 6);
 const ground = slab(site, 0xcccac2, 4, 1.1);
 ground.receiveShadow = true;
+import { createGarden } from "./garden.js?v=4";
+const garden = createGarden(site, ground, inside, scene);
+const streetAreas = [];
 // A fine aggregate texture follows the ground in world units.
 ground.material.onBeforeCompile = (shader) => {
   shader.vertexShader =
@@ -164,6 +167,8 @@ ground.material.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `#include <color_fragment>
  vec2 xy=worldXY;
+ float lawn=smoothstep(.04,.15,diffuseColor.g-diffuseColor.r);
+ diffuseColor.rgb*=1.+lawn*(.055*sin(xy.x*.29+xy.y*.2)+.05*sin(xy.y*.051-xy.x*.07));
  float grain=fract(sin(dot(floor(xy*.8),vec2(7.32,28.13)))*465.6);
  diffuseColor.rgb*=.95+.035*grain+.026*sin(xy.x*.06)*sin(xy.y*.058)+.022*sin(xy.x*.016+xy.y*.017);
  `,
@@ -813,6 +818,38 @@ function parcel(k) {
   const group = new T.Group();
   const solid = batch(new T.BoxGeometry(), boxes.splice(start));
   solid.castShadow = solid.receiveShadow = true;
+  // Procedural glazing: mullions and a view-dependent sky tint on glazed stories.
+  if (k === 0 || k === 3)
+    solid.material.onBeforeCompile = (shader) => {
+      shader.uniforms.nightLights = nightLights;
+      shader.vertexShader =
+        "varying vec3 glazing;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+   vec3 scaleM=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+   glazing=vec3(dot(position.xz,scaleM.xz),instanceMatrix[3].y,float(scaleM.x>15. && scaleM.y==4. && abs(normal.y)<.1));`,
+        );
+      shader.fragmentShader =
+        "varying vec3 glazing;uniform float nightLights;\n" +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+    if(glazing.z>.5){
+     float seam=abs(fract(glazing.x/3.4)-.5);
+     float aa=min(fwidth(glazing.x)/3.4,.26);
+     float border=1.-smoothstep(.04,.05+aa,seam);
+     float slope=clamp(glazing.y/130.,0.,1.);
+     float pane=fract(sin(floor(glazing.x/3.4)*8.4+glazing.y)*923.);
+     vec3 skyTint=mix(vec3(.48,.76,.91),vec3(.82,.38,.27),nightLights);
+     float gleam=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+     outgoingLight*=.72+.28*pane;
+     outgoingLight+=skyTint*(.03+.23*slope+.19*gleam)*(1.-.8*nightLights);
+     outgoingLight=mix(outgoingLight,vec3(.21,.28,.31),border*.68);
+    }
+    #include <opaque_fragment>`,
+        );
+    };
   group.add(
     solid,
     batch(new T.IcosahedronGeometry(0.55, 0), leaves.splice(leafStart)),
@@ -865,10 +902,12 @@ function rebuild() {
   }
   old.forEach(dispose);
   roads();
+  garden.rebuild(plan, streetAreas);
   refresh();
 }
 // Only lay a street in a shared 16 m gap, never around an isolated lot.
 function roads() {
+  streetAreas.length = 0;
   dispose(streets);
   streets = null;
   const start = boxes.length,
@@ -914,9 +953,11 @@ function roads() {
           box(x, z, 4.13, 16, 16, 0.16, 0xf2ebdb, -angle);
           box(x, z, 4.3, 16, 10, 0.16, 0x526278, -angle);
           box(x, z, 4.31, 10, 16, 0.16, 0x526278, -angle);
+          streetAreas.push({ x, z, w: 16, d: 16, angle });
           other.joined = true;
         } else if (!other) ends.push({ x, z });
       }
+      streetAreas.push({ x: p.x + dx, z: p.z + dz, w: len, d: 16, angle });
       segment(len, 16, 4.1, 0xf2ebdb);
       segment(len, 10, 4.28, 0x526278);
       for (let k = 4; k < len; k += 8)
@@ -927,11 +968,76 @@ function roads() {
     streets.receiveShadow = true;
   }
 }
+let brush = "wood",
+  painting = null;
+const guide = $("#guide");
+let navigating = false;
+function navigation(enabled) {
+  navigating = enabled;
+  $("#pan").setAttribute("aria-pressed", enabled);
+  $("#pan").textContent = enabled ? "塗る" : "移動";
+  controls.touches.ONE = enabled ? 1 : -1;
+  controls.mouseButtons.LEFT = enabled ? 2 : -1;
+  guide.textContent = enabled
+    ? "地図を移動中 ・ 塗るボタンで再開"
+    : "一本指で塗る ・ 二本指で拡大";
+  $("#fill").disabled = enabled;
+}
+$("#pan").onclick = () => navigation(!navigating);
+$("#radius").oninput = (e) => {
+  guide.textContent = "ブラシの直径　" + +e.target.value * 2 + " m";
+};
+function selectBrush(b) {
+  if (navigating) navigation(false);
+  brush = b.dataset.type;
+  for (const item of document.querySelectorAll(".paints button")) {
+    item.classList.toggle("active", b === item);
+    item.setAttribute("aria-pressed", b === item);
+  }
+  guide.textContent = b.textContent + "を指で塗る ・ 二本指で拡大";
+}
+document
+  .querySelectorAll(".paints button")
+  .forEach((b) => (b.onclick = () => selectBrush(b)));
+selectBrush($("[data-type=wood]"));
+function painted(saved, undo = false) {
+  if (saved === null) return;
+  if (!undo) history.push("garden");
+  garden.rebuild(plan, streetAreas);
+  refresh();
+  guide.textContent = saved
+    ? "矢印でひとつ前の状態に戻せます"
+    : "端末の空き容量が足りず保存できません";
+}
+$("#fill").onclick = () => painted(garden.fill(brush));
+$("#landscape").onclick = () => {
+  if ($("#garden").hidden) {
+    if (cam.position.y < 240) preset(0);
+    panel("garden");
+  } else panel(null);
+};
+function paintEnd(cancel = false) {
+  if (painting === null) return;
+  painting = null;
+  const result = garden.end(cancel);
+  if (result === null && !cancel)
+    guide.textContent = "山下ふ頭の内側をなぞってください";
+  painted(result);
+  dirty = true;
+}
 function panel(id) {
+  paintEnd(true);
+  const paint = id === "garden";
+  if (paint) navigation(false);
+  controls.touches.ONE = paint ? -1 : 1;
+  controls.mouseButtons.LEFT = paint ? -1 : 0;
+  document.body.classList.toggle("painting", paint);
+
   if (edit) cancel();
   for (const [btn, pane] of [
     ["build", "catalog"],
     ["angles", "views"],
+    ["landscape", "garden"],
   ]) {
     const active = pane === id;
     $("#" + pane).hidden = !active;
@@ -1049,6 +1155,7 @@ function move(pos, align = true) {
   )
     p = raw;
   edit.p = p;
+  garden.mask(p);
   const error = issue(p, edit.others, site);
   orient(edit.group, p);
   edit.base.material.color.set(error ? 0xff3625 : 0x12dc93);
@@ -1064,6 +1171,7 @@ function move(pos, align = true) {
 function cancel() {
   if (!edit) return;
   if (edit.index >= 0) models[edit.index].visible = true;
+  garden.mask(null);
   dispose(edit.group);
   edit = null;
   document.body.classList.remove("editing");
@@ -1094,7 +1202,11 @@ $("#confirm").onclick = () => commit(false);
 $("#delete").onclick = () => commit(true);
 $("#cancel").onclick = cancel;
 $("#undo").onclick = () => {
-  if (history.length) save(history.pop());
+  if (history.length) {
+    const last = history.pop();
+    if (last === "garden") painted(garden.undo(), true);
+    else save(last);
+  }
 };
 $("#rotate").onclick = () => {
   edit.p.q = (edit.p.q + 1) % 4;
@@ -1130,6 +1242,20 @@ canvas.addEventListener(
   "pointerdown",
   (e) => {
     pointers.add(e.pointerId);
+    if (!$("#garden").hidden) {
+      tap = null;
+      if (pointers.size > 1) {
+        paintEnd(true);
+        return;
+      }
+      if (!navigating && e.button === 0) {
+        painting = e.pointerId;
+        garden.begin(brush, +$("#radius").value);
+        canvas.setPointerCapture(e.pointerId);
+        if (garden.paint(point(e))) dirty = true;
+      }
+      return;
+    }
     tap = pointers.size === 1 && e.button === 0 ? e : null;
     if (!tap) {
       drag = null;
@@ -1146,6 +1272,10 @@ canvas.addEventListener(
   true,
 );
 canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerId === painting) {
+    if (garden.paint(point(e))) dirty = true;
+    return;
+  }
   if (tap && Math.hypot(tap.clientX - e.clientX, tap.clientY - e.clientY) > 6)
     tap = null;
   if (drag && edit && !tap) {
@@ -1158,6 +1288,10 @@ for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
     event,
     (e) => {
       pointers.delete(e.pointerId);
+      if (e.pointerId === painting) {
+        paintEnd(event !== "pointerup");
+        return;
+      }
       if (event === "pointerup" && tap && tap.pointerId === e.pointerId) {
         const p = point(e);
         if (edit) {
@@ -1170,7 +1304,7 @@ for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
           } else if (!$("#catalog").hidden && p && inside(site, p.x, p.z))
             begin({ ...p, k: selected, q: 0 });
           else if (!$("#catalog").hidden)
-            $("#hint").textContent = "明るいグレーのふ頭をタップ";
+            $("#hint").textContent = "ふ頭の内側をタップ";
         }
       }
       tap = drag = null;
