@@ -20,7 +20,8 @@ controls.minDistance = 90;
 controls.maxDistance = 3300;
 controls.maxPolarAngle = 1.53;
 controls.touches.ONE = 1; // PAN
-controls.touches.TWO = 3; // DOLLY_ROTATE
+controls.touches.TWO = -1; // Handled below to anchor zoom to the ground.
+controls.zoomToCursor = true;
 controls.rotateSpeed = 0.68;
 controls.panSpeed = 0.86;
 controls.enableDamping = true;
@@ -134,12 +135,20 @@ const water = new T.Mesh(
  base+=.13*(n-.5)+(1.-dusk)*sun*vec3(.13,.105,.05);
  base+=smoothstep(.865-.11*sun,.98-.08*sun,n)*.67*vec3(1.,.92,.76);
  if(night>.5){
- vec2 direction=normalize(v.xz);
- float towardCity=smoothstep(.35,.96,dot(direction,normalize(vec2(1.,.31))));
- float streak=wave(vec2(atan(direction.y,direction.x)*87.+(n-.5)*.87,1.2));
- float light=smoothstep(.53,.93,streak)*smoothstep(.24,.84,n)*(.14+.60*towardCity);
- base=mix(vec3(.014,.055,.125),vec3(.056,.21,.375),n*n);
- base+=light*mix(vec3(.42,.67,1.),vec3(1.,.57,.19),wave(floor(direction*48.)))*pow(1.-v.y,1.5);
+ // Broad swells under short ripples. Fade fine detail in the distance.
+ vec2 sea=p.xz;
+ float swell=wave(sea*.009+time*.04);
+ float ripple=wave(vec2(dot(sea,vec2(.112,.049)),dot(sea,vec2(-.14,.33)))+swell*2.+time*.16);
+ float chop=mix(ripple,n,.32*(1.-smoothstep(250.,1600.,d)));
+ float grazing=pow(1.-clamp(v.y,0.,1.),3.);
+ base=mix(vec3(.024,.085,.158),vec3(.09,.215,.326),.42*swell+.32*chop);
+ base+=vec3(.055,.069,.11)*grazing;
+ // Localized, broken highlights in the direction of the waterfront.
+ vec2 city=vec2(-2109.,-1040.)-sea;
+ float alignment=max(0.,dot(-v.xz,normalize(city)));
+ float glow=pow(alignment,10.)*grazing;
+ base+=vec3(.14,.105,.075)*glow*(.22+smoothstep(.51,.86,chop));
+ base+=vec3(.046,.071,.096)*smoothstep(.64,.92,chop)*(.45+grazing);
  }
  vec3 horizon=mix(mix(vec3(.93,.96,.99),vec3(.91,.59,.47),dusk),vec3(.17,.245,.425),night);
  gl_FragColor=vec4(mix(base,horizon,smoothstep(800.,11200.,d)),1.);}`,
@@ -1324,12 +1333,146 @@ $("#align").onclick = () => {
   $("#align").textContent = auto ? "整列 ON" : "整列 OFF";
   move(edit.raw);
 };
+// Keep the ground under the gesture fixed even when looking across the bay.
+function zoomAt(center, factor) {
+  const before = point(center);
+  const offset = cam.position.clone().sub(controls.target);
+  const radius = offset.length();
+  offset.setLength(
+    Math.min(
+      controls.maxDistance,
+      Math.max(controls.minDistance, radius * factor),
+    ),
+  );
+  cam.position.copy(controls.target).add(offset);
+  cam.updateMatrixWorld();
+  const after = point(center);
+  if (
+    before &&
+    after &&
+    Math.hypot(before.x - controls.target.x, before.z - controls.target.z) <
+      radius * 2
+  ) {
+    const delta = new V(before.x - after.x, 0, before.z - after.z);
+    controls.target.add(delta);
+    cam.position.add(delta);
+  }
+  controls.update();
+  dirty = true;
+}
+const fingers = new Map();
+let pair, quick, lastTap, selectTimer;
+// Give a second tap on a building time to start a zoom.
+document.addEventListener("pointerdown", () => clearTimeout(selectTimer), true);
+function measure() {
+  const [a, b] = fingers.values();
+  return {
+    clientX: (a.clientX + b.clientX) / 2,
+    clientY: (a.clientY + b.clientY) / 2,
+    span: Math.max(
+      12,
+      Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    ),
+  };
+}
+canvas.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (e.pointerType !== "touch") return;
+    fingers.set(e.pointerId, e);
+    if (fingers.size === 2) {
+      pair = { start: measure(), mode: null, moved: new Set() };
+      quick = lastTap = null;
+    } else if (
+      fingers.size === 1 &&
+      lastTap &&
+      e.timeStamp - lastTap.timeStamp < 320 &&
+      Math.hypot(e.clientX - lastTap.clientX, e.clientY - lastTap.clientY) <
+        32 &&
+      !edit &&
+      $("#catalog").hidden &&
+      $("#garden").hidden
+    ) {
+      quick = { origin: e, y: e.clientY, moved: false };
+      lastTap = null;
+      canvas.setPointerCapture(e.pointerId);
+    }
+  },
+  true,
+);
+canvas.addEventListener(
+  "pointermove",
+  (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, e);
+    if (!quick && !pair) return;
+    e.stopImmediatePropagation();
+    if (quick) {
+      if (Math.abs(e.clientY - quick.origin.clientY) > 5) quick.moved = true;
+      if (quick.moved) {
+        zoomAt(quick.origin, Math.exp((quick.y - e.clientY) * 0.009));
+        quick.y = e.clientY;
+      }
+      return;
+    }
+    if (fingers.size !== 2) return;
+    const now = measure(),
+      prev = pair.start;
+    const dx = now.clientX - prev.clientX,
+      dy = now.clientY - prev.clientY;
+    const spread = Math.abs(now.span - prev.span);
+    if (!pair.mode) {
+      pair.moved.add(e.pointerId);
+      if (pair.moved.size < 2 && spread < 24 && Math.hypot(dx, dy) < 16) return;
+      if (Math.max(spread, Math.hypot(dx, dy)) < 8) return;
+      pair.mode = spread >= Math.hypot(dx, dy) ? "zoom" : "orbit";
+    }
+    if (pair.mode === "zoom")
+      zoomAt((pair.anchor ??= prev), prev.span / now.span);
+    else {
+      const offset = cam.position.clone().sub(controls.target);
+      const r = offset.length(),
+        theta = Math.atan2(offset.x, offset.z) - dx * 0.006;
+      const phi = Math.max(
+        0.01,
+        Math.min(controls.maxPolarAngle, Math.acos(offset.y / r) - dy * 0.005),
+      );
+      cam.position.setFromSphericalCoords(r, phi, theta).add(controls.target);
+      controls.update();
+    }
+    pair.start = now;
+  },
+  true,
+);
+for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+  canvas.addEventListener(
+    name,
+    (e) => {
+      if (!fingers.delete(e.pointerId)) return;
+      if (quick && !quick.moved && name === "pointerup")
+        zoomAt(quick.origin, 0.5);
+      lastTap =
+        name === "pointerup" &&
+        tap &&
+        !quick &&
+        !pair &&
+        e.timeStamp - tap.timeStamp < 300
+          ? e
+          : null;
+      if (!fingers.size) pair = quick = null;
+    },
+    true,
+  );
 const pointers = new Set();
 let tap, drag;
 canvas.addEventListener(
   "pointerdown",
   (e) => {
     pointers.add(e.pointerId);
+    if (quick) {
+      tap = null;
+      return;
+    }
     if (!$("#garden").hidden) {
       tap = null;
       if (pointers.size > 1) {
@@ -1387,8 +1530,17 @@ for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
         } else {
           const i = hit(models);
           if (i >= 0) {
-            panel("catalog");
-            begin(plan[i], i);
+            const select = () => {
+              panel("catalog");
+              begin(plan[i], i);
+            };
+            if (
+              e.pointerType === "touch" &&
+              $("#catalog").hidden &&
+              $("#garden").hidden
+            )
+              selectTimer = setTimeout(select, 320);
+            else select();
           } else if (!$("#catalog").hidden && p && inside(site, p.x, p.z))
             begin({ ...p, k: selected, q: 0 });
           else if (!$("#catalog").hidden)

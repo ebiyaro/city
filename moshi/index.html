@@ -6,9 +6,18 @@
   />
   <link rel="icon" href="data:," /><title>もしマチ ｜ 横浜・山下ふ頭</title>
   <meta property="og:title" content="もしマチ ｜ 横浜・山下ふ頭" />
-  <meta property="og:description" content="山下ふ頭が白紙になったら、あなたはどんな街をつくる？ スマホで街を描いて、自分だけの再開発案をシェアしよう。" />
-  <meta property="og:image" content="https://ebiyaro.github.io/city/moshi/night-v5.png" />
-  <meta property="og:image:alt" content="もしマチで作った山下ふ頭の夜景の一例" />
+  <meta
+    property="og:description"
+    content="山下ふ頭が白紙になったら、あなたはどんな街をつくる？ スマホで街を描いて、自分だけの再開発案をシェアしよう。"
+  />
+  <meta
+    property="og:image"
+    content="https://ebiyaro.github.io/city/moshi/night-v5.png"
+  />
+  <meta
+    property="og:image:alt"
+    content="もしマチで作った山下ふ頭の夜景の一例"
+  />
   <meta name="twitter:card" content="summary_large_image" />
   <style>
     * {
@@ -537,6 +546,65 @@
     #postText {
       height: 135px;
     }
+    #info {
+      padding: 0 20px 18px;
+      max-height: 84dvh;
+      background: #fff;
+      font: 15px/1.55 system-ui;
+      color: #153a54;
+    }
+    #info .guideHead {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 21px;
+      font-weight: bold;
+      background: white;
+      padding: 12px 0;
+    }
+    #info button {
+      margin: 0;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      background: #edf4f7;
+      color: #153a54;
+      font-size: 22px;
+    }
+    #info h3 {
+      font-size: 14px;
+      color: #087666;
+      margin: 6px 0 8px;
+    }
+    #info dl {
+      display: grid;
+      grid-template-columns: 6em 1fr;
+      gap: 10px 4px;
+      background: #f2f7f9;
+      border-radius: 14px;
+      padding: 12px;
+      margin: 0 0 18px;
+      font-size: 14px;
+    }
+    #info dt,
+    #info summary {
+      font-weight: 700;
+    }
+    #info dd {
+      margin: 0;
+    }
+    #info details {
+      border-top: 1px solid #dae6ec;
+    }
+    #info summary {
+      padding: 12px 0;
+      cursor: pointer;
+    }
+    #info p {
+      margin: 0 0 12px;
+    }
   </style>
   <header>
     <b>もし<span>マチ</span></b>
@@ -641,17 +709,56 @@
     >© OpenStreetMap contributors ・ PLATEAU ・ 出典</a
   >
   <div id="loading">横浜港を読み込み中…</div>
-  <dialog id="info">
-    <b>山下ふ頭を見渡す</b>
-    <p>
-      「昼間」をタップすると夕方、夜景の順に変わります。「撮影」で構想を画像にできます。一本指で移動。二本指をそろえて左右に動かすと回転、上下で傾き、開くと拡大。「つくる」で施設を選び、敷地をタップ。位置と向きを調整して決定します。隣の施設に寄せると自動整列して道ができます。配置済みの施設はタップで移動・複製・撤去できます。矢印で一つずつ取り消せます。「緑地」で指を滑らせると塗れます。「移動」を押すと一本指で地図を動かせます。建物・道路の下の緑地は撤去すると戻ります。全面に塗った後も、この画面を開いている間は矢印で戻せます。配置と緑地はこのブラウザに保存します。
-    </p>
-    <p>
-      街づくりプレビュー 05 ｜
-      更地の陸側境界は暫定です。周辺の建物・植栽・船舶・橋は簡略化したイメージです。
-    </p>
-    <a href="sources.html">地図・3Dデータの出典</a
-    ><button onclick="this.parentElement.close()">閉じる</button>
+  <dialog id="info" aria-label="遊び方">
+    <div class="guideHead">
+      遊び方<button
+        aria-label="閉じる"
+        onclick="this.closest('dialog').close()"
+      >
+        ×
+      </button>
+    </div>
+    <h3>地図を動かす</h3>
+    <dl>
+      <dt>移動</dt>
+      <dd>指1本でドラッグ</dd>
+      <dt>拡大・縮小</dt>
+      <dd>指2本を開く・閉じる</dd>
+      <dt>片手ズーム</dt>
+      <dd>地図を2回タップ。2回目に指を離さず、下へ動かすと拡大、上で縮小</dd>
+      <dt>回転・傾き</dt>
+      <dd>指2本をそろえて左右に動かすと回転、上下で傾き</dd>
+    </dl>
+    <h3>街をつくる</h3>
+    <details>
+      <summary>施設を置く・動かす</summary>
+      <p>
+        「つくる」で施設を選び、敷地をタップ。位置と向きを調整して決定します。隣に寄せると自動で整列し、道ができます。
+      </p>
+      <p>置いた施設をタップすると移動・複製・撤去ができます。</p>
+    </details>
+    <details>
+      <summary>緑地を塗る</summary>
+      <p>
+        「緑地」でブラシを選び、指でなぞります。「移動」に切り替えると地図を動かせます。建物や道路を撤去すると下の緑地が戻ります。
+      </p>
+    </details>
+    <details>
+      <summary>夜景にする・撮影する</summary>
+      <p>
+        「昼間」をタップすると夕方、夜景の順に切り替わります。「撮影」で画像にコンセプトや想定事業費を入れて共有できます。
+      </p>
+    </details>
+    <details>
+      <summary>保存・取り消し・出典</summary>
+      <p>
+        配置と緑地はこのブラウザに自動保存します。画面を開いている間は、全面に塗った後も矢印で一つずつ戻せます。
+      </p>
+      <p>
+        更地の陸側境界は暫定です。周辺の建物・植栽・船舶・橋は簡略化しています。
+      </p>
+      <a href="sources.html">地図・3Dデータの出典</a>
+    </details>
   </dialog>
   <dialog id="photo" aria-labelledby="shareTitle">
     <div id="photoTop">
@@ -705,7 +812,7 @@
     </details>
   </dialog>
   <script type="module">
-    import("./view.js?v=5").catch((e) => {
+    import("./view.js?v=6").catch((e) => {
       document.querySelector("#loading").textContent =
         "読み込めませんでした。WebGL対応ブラウザで再読み込みしてください。";
       console.error(e);
